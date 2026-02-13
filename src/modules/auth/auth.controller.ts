@@ -54,7 +54,7 @@ export class AuthController {
     res.cookie('oauth_code_verifier', codeVerifier, {
       httpOnly: true,
       secure: this.isProduction,
-      sameSite: 'lax',
+      sameSite: this.isProduction ? 'none' : 'lax',
       path: '/',
       maxAge: 10 * 60 * 1000, // 10 minutes
     });
@@ -62,12 +62,13 @@ export class AuthController {
     res.cookie('oauth_state', state, {
       httpOnly: true,
       secure: this.isProduction,
-      sameSite: 'lax',
+      sameSite: this.isProduction ? 'none' : 'lax',
       path: '/',
       maxAge: 10 * 60 * 1000, // 10 minutes
     });
 
-    const ssoUrl = new URL('/oauth/authorize', this.ssoApiUrl);
+    const baseUrl = this.ssoApiUrl.replace(/\/+$/, '');
+    const ssoUrl = new URL(`${baseUrl}/oauth/authorize`);
     ssoUrl.searchParams.set('client_id', this.clientId);
     ssoUrl.searchParams.set('redirect_uri', this.redirectUri);
     ssoUrl.searchParams.set('response_type', 'code');
@@ -125,7 +126,7 @@ export class AuthController {
       res.cookie('access_token', tokens.access_token, {
         httpOnly: true,
         secure: this.isProduction,
-        sameSite: 'lax',
+        sameSite: this.isProduction ? 'none' : 'lax',
         path: '/',
         maxAge: tokens.expires_in * 1000,
       });
@@ -134,7 +135,7 @@ export class AuthController {
       res.cookie('refresh_token', tokens.refresh_token, {
         httpOnly: true,
         secure: this.isProduction,
-        sameSite: 'lax',
+        sameSite: this.isProduction ? 'none' : 'lax',
         path: '/',
         maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
       });
@@ -144,7 +145,7 @@ export class AuthController {
       res.clearCookie('oauth_state');
 
       this.logger.log('OAuth callback successful, redirecting to frontend');
-      return res.redirect(this.frontendUrl);
+      return res.redirect(`${this.frontendUrl}/callback`);
     } catch (err) {
       const error = err instanceof Error ? err : new Error('Unknown error');
       this.logger.error(`OAuth callback failed: ${error.message}`);
@@ -178,7 +179,7 @@ export class AuthController {
       res.cookie('access_token', tokens.access_token, {
         httpOnly: true,
         secure: this.isProduction,
-        sameSite: 'lax',
+        sameSite: this.isProduction ? 'none' : 'lax',
         path: '/',
         maxAge: tokens.expires_in * 1000,
       });
@@ -186,7 +187,7 @@ export class AuthController {
       res.cookie('refresh_token', tokens.refresh_token, {
         httpOnly: true,
         secure: this.isProduction,
-        sameSite: 'lax',
+        sameSite: this.isProduction ? 'none' : 'lax',
         path: '/',
         maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
       });

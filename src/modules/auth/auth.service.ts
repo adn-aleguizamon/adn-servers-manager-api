@@ -22,7 +22,9 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly httpService: HttpService,
   ) {
-    this.ssoApiUrl = this.configService.get<string>('sso.apiUrl');
+    this.ssoApiUrl = this.configService
+      .get<string>('sso.apiUrl')
+      .replace(/\/+$/, '');
     this.clientId = this.configService.get<string>('sso.clientId');
     this.clientSecret = this.configService.get<string>('sso.clientSecret');
     this.redirectUri = this.configService.get<string>('sso.redirectUri');
