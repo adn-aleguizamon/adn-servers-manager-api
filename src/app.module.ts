@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import appConfig from './config/app.config';
 import databaseConfig from './config/database.config';
 import netcupConfig from './config/netcup.config';
@@ -18,6 +20,12 @@ import { HealthModule } from './modules/health/health.module';
       isGlobal: true,
       load: [appConfig, databaseConfig, netcupConfig, ssoConfig],
     }),
+    ThrottlerModule.forRoot([
+      {
+        ttl: parseInt(process.env.THROTTLE_TTL) || 60,
+        limit: parseInt(process.env.THROTTLE_LIMIT) || 100,
+      },
+    ]),
     PrismaModule,
     AuthModule,
     NetcupModule,
@@ -25,6 +33,12 @@ import { HealthModule } from './modules/health/health.module';
     SnapshotExecutionModule,
     AuditLogModule,
     HealthModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
   ],
 })
 export class AppModule {}
