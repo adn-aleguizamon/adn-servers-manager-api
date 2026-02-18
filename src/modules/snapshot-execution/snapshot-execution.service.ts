@@ -530,4 +530,180 @@ export class SnapshotExecutionService implements OnModuleInit {
       );
     }
   }
+
+  async findAll(query: {
+    page?: number;
+    limit?: number;
+    configId?: string;
+    netcupServerId?: number;
+    status?: string;
+    from?: string;
+    to?: string;
+  }) {
+    const page = query.page || 1;
+    const limit = query.limit || 20;
+
+    const where: Prisma.SnapshotExecutionWhereInput = {};
+
+    if (query.configId) {
+      where.configId = query.configId;
+    }
+
+    if (query.netcupServerId) {
+      where.netcupServerId = query.netcupServerId;
+    }
+
+    if (query.status) {
+      where.status = query.status;
+    }
+
+    if (query.from || query.to) {
+      where.startedAt = {};
+      if (query.from) {
+        where.startedAt.gte = new Date(query.from);
+      }
+      if (query.to) {
+        where.startedAt.lte = new Date(query.to);
+      }
+    }
+
+    const [data, total] = await Promise.all([
+      this.prisma.snapshotExecution.findMany({
+        where,
+        include: {
+          config: {
+            select: {
+              netcupServerName: true,
+            },
+          },
+        },
+        orderBy: {
+          startedAt: 'desc',
+        },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.snapshotExecution.count({ where }),
+    ]);
+
+    const transformedData = data.map((execution) => ({
+      id: execution.id,
+      configId: execution.configId,
+      netcupServerId: execution.netcupServerId,
+      serverName: execution.config.netcupServerName,
+      snapshotName: execution.snapshotName,
+      status: execution.status,
+      progress: execution.progress,
+      serverWasShutdown: execution.serverWasShutdown,
+      serverWasStarted: execution.serverWasStarted,
+      snapshotsCleaned: execution.snapshotsCleaned,
+      snapshotSize: execution.snapshotSize?.toString(),
+      startedAt: execution.startedAt,
+      completedAt: execution.completedAt,
+      triggeredBy: execution.triggeredBy,
+    }));
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      data: transformedData,
+      meta: {
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages,
+        },
+      },
+    };
+  }
+
+  async findOne(id: string) {
+    const execution = await this.prisma.snapshotExecution.findUnique({
+      where: { id },
+      include: {
+        config: {
+          select: {
+            netcupServerName: true,
+          },
+        },
+        logs: {
+          orderBy: {
+            createdAt: 'asc',
+          },
+        },
+      },
+    });
+
+    if (!execution) {
+      return null;
+    }
+
+    return {
+      id: execution.id,
+      configId: execution.configId,
+      netcupServerId: execution.netcupServerId,
+      serverName: execution.config.netcupServerName,
+      snapshotName: execution.snapshotName,
+      netcupTaskUuid: execution.netcupTaskUuid,
+      status: execution.status,
+      progress: execution.progress,
+      errorMessage: execution.errorMessage,
+      snapshotSize: execution.snapshotSize?.toString(),
+      serverWasShutdown: execution.serverWasShutdown,
+      serverWasStarted: execution.serverWasStarted,
+      snapshotsCleaned: execution.snapshotsCleaned,
+      startedAt: execution.startedAt,
+      completedAt: execution.completedAt,
+      triggeredBy: execution.triggeredBy,
+      logs: execution.logs.map((log) => ({
+        id: log.id,
+        level: log.level,
+        message: log.message,
+        metadata: log.metadata,
+        createdAt: log.createdAt,
+      })),
+    };
+  }
+
+  async findActive() {
+    const activeStatuses = [
+      'PENDING',
+      'VALIDATING',
+      'SHUTTING_DOWN',
+      'CREATING_SNAPSHOT',
+      'WAITING_TASK',
+      'STARTING_UP',
+      'CLEANING_UP',
+    ];
+
+    const active = await this.prisma.snapshotExecution.findMany({
+      where: {
+        status: {
+          in: activeStatuses,
+        },
+      },
+      include: {
+        config: {
+          select: {
+            netcupServerName: true,
+          },
+        },
+      },
+      orderBy: {
+        startedAt: 'desc',
+      },
+    });
+
+    return {
+      data: active.map((execution) => ({
+        id: execution.id,
+        netcupServerId: execution.netcupServerId,
+        serverName: execution.config.netcupServerName,
+        status: execution.status,
+        progress: execution.progress,
+        startedAt: execution.startedAt,
+      })),
+    };
+  }
 }
