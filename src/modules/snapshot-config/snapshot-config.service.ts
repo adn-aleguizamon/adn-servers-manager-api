@@ -156,7 +156,7 @@ export class SnapshotConfigService {
       },
     });
 
-    await this.auditLogService.log({
+    await this.auditLogService.create({
       userEmail,
       action: 'config.created',
       entityType: 'snapshot_config',
@@ -204,7 +204,7 @@ export class SnapshotConfigService {
 
     const changes = this.calculateChanges(before, config);
 
-    await this.auditLogService.log({
+    await this.auditLogService.create({
       userEmail,
       action: 'config.updated',
       entityType: 'snapshot_config',
@@ -230,7 +230,7 @@ export class SnapshotConfigService {
       where: { id },
     });
 
-    await this.auditLogService.log({
+    await this.auditLogService.create({
       userEmail,
       action: 'config.deleted',
       entityType: 'snapshot_config',
@@ -270,7 +270,7 @@ export class SnapshotConfigService {
 
     const action = newEnabled ? 'config.enabled' : 'config.disabled';
 
-    await this.auditLogService.log({
+    await this.auditLogService.create({
       userEmail,
       action,
       entityType: 'snapshot_config',
