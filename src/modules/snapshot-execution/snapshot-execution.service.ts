@@ -4,6 +4,7 @@ import { NetcupServersService } from '../netcup/netcup-servers.service';
 import { NetcupSnapshotsService } from '../netcup/netcup-snapshots.service';
 import { NetcupTasksService } from '../netcup/netcup-tasks.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { SnapshotMonitorService } from './snapshot-monitor.service';
 import { SnapshotConfig, Prisma } from '@prisma/client';
 
 @Injectable()
@@ -17,6 +18,7 @@ export class SnapshotExecutionService {
     private readonly netcupSnapshots: NetcupSnapshotsService,
     private readonly netcupTasks: NetcupTasksService,
     private readonly auditLogService: AuditLogService,
+    private readonly monitorService: SnapshotMonitorService,
   ) {}
 
   async execute(configId: string): Promise<void> {
@@ -109,21 +111,15 @@ export class SnapshotExecutionService {
 
         await this.netcupServers.stopServer(config.netcupServerId);
 
-        const startWait = Date.now();
-        await this.netcupServers.waitForState(
+        await this.monitorService.monitorServerShutdown(
+          executionId,
           config.netcupServerId,
-          'SHUTOFF',
-          300000,
         );
 
         serverWasShutdown = true;
         await this.prisma.snapshotExecution.update({
           where: { id: executionId },
           data: { serverWasShutdown: true },
-        });
-
-        await this.log(executionId, 'info', 'Servidor apagado exitosamente', {
-          waitTimeMs: Date.now() - startWait,
         });
       }
     }
@@ -157,21 +153,7 @@ export class SnapshotExecutionService {
 
     await this.updateExecution(executionId, 'WAITING_TASK', 40);
 
-    const startTask = Date.now();
-    const completedTask = await this.netcupTasks.waitForTask(
-      taskUuid,
-      1800000,
-      (task) => {
-        const taskProgress = task.progress || 0;
-        const mappedProgress = 40 + Math.round(taskProgress * 0.4);
-        void this.updateExecution(executionId, 'WAITING_TASK', mappedProgress);
-      },
-    );
-
-    await this.log(executionId, 'info', 'Tarea de Netcup completada', {
-      taskState: completedTask.state,
-      durationMs: Date.now() - startTask,
-    });
+    await this.monitorService.monitorSnapshotCreation(executionId, taskUuid);
 
     let serverWasStarted = false;
 
@@ -179,10 +161,10 @@ export class SnapshotExecutionService {
       await this.updateExecution(executionId, 'STARTING_UP', 85);
 
       await this.netcupServers.startServer(config.netcupServerId);
-      await this.netcupServers.waitForState(
+
+      await this.monitorService.monitorServerStartup(
+        executionId,
         config.netcupServerId,
-        'RUNNING',
-        300000,
       );
 
       serverWasStarted = true;
@@ -190,8 +172,6 @@ export class SnapshotExecutionService {
         where: { id: executionId },
         data: { serverWasStarted: true },
       });
-
-      await this.log(executionId, 'info', 'Servidor encendido exitosamente');
     }
 
     await this.updateExecution(executionId, 'CLEANING_UP', 90);
