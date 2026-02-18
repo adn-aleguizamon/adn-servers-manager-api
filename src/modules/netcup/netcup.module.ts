@@ -7,6 +7,7 @@ import { NetcupApiService } from './netcup-api.service';
 import { NetcupAuthService } from './netcup-auth.service';
 import { NetcupServersService } from './netcup-servers.service';
 import { NetcupSnapshotsService } from './netcup-snapshots.service';
+import { NetcupTasksService } from './netcup-tasks.service';
 import { NetcupAuthController } from './netcup-auth.controller';
 
 @Module({
@@ -17,12 +18,14 @@ import { NetcupAuthController } from './netcup-auth.controller';
     NetcupAuthService,
     NetcupServersService,
     NetcupSnapshotsService,
+    NetcupTasksService,
   ],
   exports: [
     NetcupApiService,
     NetcupAuthService,
     NetcupServersService,
     NetcupSnapshotsService,
+    NetcupTasksService,
   ],
 })
 export class NetcupModule {}
