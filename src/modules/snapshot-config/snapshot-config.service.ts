@@ -1,0 +1,368 @@
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service';
+import { NetcupServersService } from '../netcup/netcup-servers.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import { CreateSnapshotConfigDto } from './dto/create-snapshot-config.dto';
+import { UpdateSnapshotConfigDto } from './dto/update-snapshot-config.dto';
+// eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment
+const cronParser = require('cron-parser');
+
+@Injectable()
+export class SnapshotConfigService {
+  private readonly logger = new Logger(SnapshotConfigService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly netcupServers: NetcupServersService,
+    private readonly auditLogService: AuditLogService,
+  ) {}
+
+  async findAll(query: {
+    page?: number;
+    limit?: number;
+    enabled?: boolean;
+    search?: string;
+  }) {
+    const page = query.page || 1;
+    const limit = query.limit || 20;
+    const skip = (page - 1) * limit;
+
+    const where: {
+      enabled?: boolean;
+      netcupServerName?: { contains: string; mode: 'insensitive' };
+    } = {};
+
+    if (query.enabled !== undefined) {
+      where.enabled = query.enabled;
+    }
+
+    if (query.search) {
+      where.netcupServerName = {
+        contains: query.search,
+        mode: 'insensitive',
+      };
+    }
+
+    const [configs, total] = await Promise.all([
+      this.prisma.snapshotConfig.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          executions: {
+            take: 1,
+            orderBy: { startedAt: 'desc' },
+            select: {
+              id: true,
+              status: true,
+              startedAt: true,
+              completedAt: true,
+            },
+          },
+        },
+      }),
+      this.prisma.snapshotConfig.count({ where }),
+    ]);
+
+    const enrichedConfigs = configs.map((config) => ({
+      ...config,
+      lastExecution: config.executions[0] || null,
+      nextExecutionAt: this.calculateNextExecution(
+        config.schedule,
+        config.timezone,
+      ),
+      executions: undefined,
+    }));
+
+    return {
+      data: enrichedConfigs,
+      meta: {
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
+        },
+      },
+    };
+  }
+
+  async findOne(id: string) {
+    const config = await this.prisma.snapshotConfig.findUnique({
+      where: { id },
+      include: {
+        executions: {
+          take: 5,
+          orderBy: { startedAt: 'desc' },
+          select: {
+            id: true,
+            status: true,
+            startedAt: true,
+            completedAt: true,
+            snapshotName: true,
+          },
+        },
+      },
+    });
+
+    if (!config) {
+      throw new NotFoundException(`Configuración con ID ${id} no encontrada`);
+    }
+
+    return {
+      ...config,
+      recentExecutions: config.executions,
+      executions: undefined,
+    };
+  }
+
+  async create(dto: CreateSnapshotConfigDto, userEmail: string) {
+    await this.validateServerExists(dto.netcupServerId);
+
+    await this.validateNoDuplicateServer(dto.netcupServerId);
+
+    this.validateCronExpression(dto.schedule);
+
+    const server = await this.netcupServers.getServer(dto.netcupServerId);
+    const netcupServerName = server.nickname || server.name;
+
+    const finalDto = { ...dto };
+    if (dto.onlineSnapshot) {
+      finalDto.shutdownBefore = false;
+      finalDto.startupAfter = false;
+    }
+
+    const config = await this.prisma.snapshotConfig.create({
+      data: {
+        netcupServerId: finalDto.netcupServerId,
+        netcupServerName,
+        schedule: finalDto.schedule,
+        timezone: finalDto.timezone || 'America/Caracas',
+        diskName: finalDto.diskName || 'vda',
+        onlineSnapshot: finalDto.onlineSnapshot || false,
+        shutdownBefore: finalDto.shutdownBefore ?? true,
+        startupAfter: finalDto.startupAfter ?? true,
+        retentionDays: finalDto.retentionDays || 30,
+        maxSnapshots: finalDto.maxSnapshots || 10,
+        description: finalDto.description,
+        createdBy: userEmail,
+      },
+    });
+
+    await this.auditLogService.log({
+      userEmail,
+      action: 'config.created',
+      entityType: 'snapshot_config',
+      entityId: config.id,
+      changes: {
+        netcupServerId: config.netcupServerId,
+        schedule: config.schedule,
+      },
+    });
+
+    this.logger.log(
+      `Config creada para servidor ${config.netcupServerId} por ${userEmail}`,
+    );
+
+    return config;
+  }
+
+  async update(id: string, dto: UpdateSnapshotConfigDto, userEmail: string) {
+    const existing = await this.prisma.snapshotConfig.findUnique({
+      where: { id },
+    });
+
+    if (!existing) {
+      throw new NotFoundException(`Configuración con ID ${id} no encontrada`);
+    }
+
+    if (dto.schedule) {
+      this.validateCronExpression(dto.schedule);
+    }
+
+    const finalDto = { ...dto };
+    if (dto.onlineSnapshot === true) {
+      finalDto.shutdownBefore = false;
+      finalDto.startupAfter = false;
+    }
+
+    const before = { ...existing };
+    const config = await this.prisma.snapshotConfig.update({
+      where: { id },
+      data: {
+        ...finalDto,
+        updatedBy: userEmail,
+      },
+    });
+
+    const changes = this.calculateChanges(before, config);
+
+    await this.auditLogService.log({
+      userEmail,
+      action: 'config.updated',
+      entityType: 'snapshot_config',
+      entityId: config.id,
+      changes,
+    });
+
+    this.logger.log(`Config ${id} actualizada por ${userEmail}`);
+
+    return config;
+  }
+
+  async remove(id: string, userEmail: string) {
+    const config = await this.prisma.snapshotConfig.findUnique({
+      where: { id },
+    });
+
+    if (!config) {
+      throw new NotFoundException(`Configuración con ID ${id} no encontrada`);
+    }
+
+    await this.prisma.snapshotConfig.delete({
+      where: { id },
+    });
+
+    await this.auditLogService.log({
+      userEmail,
+      action: 'config.deleted',
+      entityType: 'snapshot_config',
+      entityId: id,
+      changes: {
+        netcupServerId: config.netcupServerId,
+        netcupServerName: config.netcupServerName,
+      },
+    });
+
+    this.logger.log(`Config ${id} eliminada por ${userEmail}`);
+
+    return {
+      message: 'Configuración eliminada exitosamente',
+      id,
+    };
+  }
+
+  async toggle(id: string, userEmail: string) {
+    const config = await this.prisma.snapshotConfig.findUnique({
+      where: { id },
+    });
+
+    if (!config) {
+      throw new NotFoundException(`Configuración con ID ${id} no encontrada`);
+    }
+
+    const newEnabled = !config.enabled;
+
+    const updated = await this.prisma.snapshotConfig.update({
+      where: { id },
+      data: {
+        enabled: newEnabled,
+        updatedBy: userEmail,
+      },
+    });
+
+    const action = newEnabled ? 'config.enabled' : 'config.disabled';
+
+    await this.auditLogService.log({
+      userEmail,
+      action,
+      entityType: 'snapshot_config',
+      entityId: id,
+      changes: { enabled: newEnabled },
+    });
+
+    this.logger.log(
+      `Config ${id} ${newEnabled ? 'habilitada' : 'deshabilitada'} por ${userEmail}`,
+    );
+
+    return {
+      id: updated.id,
+      enabled: updated.enabled,
+      message: newEnabled
+        ? 'Automatización reanudada'
+        : 'Automatización pausada',
+    };
+  }
+
+  private async validateServerExists(serverId: number): Promise<void> {
+    try {
+      await this.netcupServers.getServer(serverId);
+    } catch {
+      throw new BadRequestException(`Servidor ${serverId} no existe en Netcup`);
+    }
+  }
+
+  private async validateNoDuplicateServer(serverId: number): Promise<void> {
+    const existing = await this.prisma.snapshotConfig.findUnique({
+      where: { netcupServerId: serverId },
+    });
+
+    if (existing) {
+      throw new ConflictException(
+        `Ya existe una configuración para el servidor ${serverId}`,
+      );
+    }
+  }
+
+  private validateCronExpression(schedule: string): void {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+      cronParser.parseExpression(schedule);
+    } catch {
+      throw new BadRequestException(`Expresión cron inválida: ${schedule}`);
+    }
+  }
+
+  private calculateNextExecution(
+    schedule: string,
+    timezone: string,
+  ): Date | null {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+      const interval = cronParser.parseExpression(schedule, {
+        tz: timezone,
+      });
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
+      return interval.next().toDate();
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Error calculando próxima ejecución: ${errorMessage}`);
+      return null;
+    }
+  }
+
+  private calculateChanges(
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+  ): Record<string, { before: unknown; after: unknown }> {
+    const changes: Record<string, any> = {};
+    const fields = [
+      'schedule',
+      'timezone',
+      'diskName',
+      'onlineSnapshot',
+      'shutdownBefore',
+      'startupAfter',
+      'retentionDays',
+      'maxSnapshots',
+      'enabled',
+      'description',
+    ];
+
+    for (const field of fields) {
+      if (before[field] !== after[field]) {
+        changes[field] = { before: before[field], after: after[field] };
+      }
+    }
+
+    return changes;
+  }
+}
