@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { NetcupServersService } from '../netcup/netcup-servers.service';
 import { NetcupSnapshotsService } from '../netcup/netcup-snapshots.service';
@@ -8,7 +8,7 @@ import { SnapshotMonitorService } from './snapshot-monitor.service';
 import { SnapshotConfig, Prisma } from '@prisma/client';
 
 @Injectable()
-export class SnapshotExecutionService {
+export class SnapshotExecutionService implements OnModuleInit {
   private readonly logger = new Logger(SnapshotExecutionService.name);
   private readonly executingServers: Set<number> = new Set();
 
@@ -20,6 +20,10 @@ export class SnapshotExecutionService {
     private readonly auditLogService: AuditLogService,
     private readonly monitorService: SnapshotMonitorService,
   ) {}
+
+  async onModuleInit() {
+    await this.cleanupOrphanedExecutions();
+  }
 
   async execute(configId: string): Promise<void> {
     const config = await this.prisma.snapshotConfig.findUnique({
@@ -33,7 +37,23 @@ export class SnapshotExecutionService {
 
     if (this.executingServers.has(config.netcupServerId)) {
       this.logger.warn(
-        `Servidor ${config.netcupServerId} ya tiene una ejecución en curso, saltando`,
+        `Servidor ${config.netcupServerId} (${config.netcupServerName}) ya tiene una ejecución en curso, saltando`,
+      );
+      return;
+    }
+
+    const hasActive = await this.hasActiveExecution(config.netcupServerId);
+    if (hasActive) {
+      this.logger.warn(
+        `Servidor ${config.netcupServerId} (${config.netcupServerName}) tiene una ejecución activa en BD, saltando`,
+      );
+      return;
+    }
+
+    const lockAcquired = await this.acquireLock(config.netcupServerId);
+    if (!lockAcquired) {
+      this.logger.warn(
+        `Lock no adquirido para servidor ${config.netcupServerId} (${config.netcupServerName}), saltando`,
       );
       return;
     }
@@ -62,6 +82,7 @@ export class SnapshotExecutionService {
       );
     } finally {
       this.executingServers.delete(config.netcupServerId);
+      await this.releaseLock(config.netcupServerId);
     }
   }
 
@@ -425,5 +446,88 @@ export class SnapshotExecutionService {
         metadata: metadata || undefined,
       },
     });
+  }
+
+  private async acquireLock(serverId: number): Promise<boolean> {
+    try {
+      const lockKey = this.hashServerId(serverId);
+      const result = await this.prisma.$queryRaw<
+        [{ pg_try_advisory_lock: boolean }]
+      >`
+        SELECT pg_try_advisory_lock(${lockKey})
+      `;
+      return result[0].pg_try_advisory_lock;
+    } catch (error) {
+      this.logger.error(
+        `Error adquiriendo lock para servidor ${serverId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
+  }
+
+  private async releaseLock(serverId: number): Promise<void> {
+    try {
+      const lockKey = this.hashServerId(serverId);
+      await this.prisma.$queryRaw`
+        SELECT pg_advisory_unlock(${lockKey})
+      `;
+    } catch (error) {
+      this.logger.error(
+        `Error liberando lock para servidor ${serverId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  private hashServerId(serverId: number): number {
+    return serverId + 1000000;
+  }
+
+  private async hasActiveExecution(serverId: number): Promise<boolean> {
+    const active = await this.prisma.snapshotExecution.findFirst({
+      where: {
+        netcupServerId: serverId,
+        status: {
+          in: [
+            'PENDING',
+            'VALIDATING',
+            'SHUTTING_DOWN',
+            'CREATING_SNAPSHOT',
+            'WAITING_TASK',
+            'STARTING_UP',
+            'CLEANING_UP',
+          ],
+        },
+      },
+    });
+    return !!active;
+  }
+
+  private async cleanupOrphanedExecutions(): Promise<void> {
+    const orphaned = await this.prisma.snapshotExecution.updateMany({
+      where: {
+        status: {
+          in: [
+            'PENDING',
+            'VALIDATING',
+            'SHUTTING_DOWN',
+            'CREATING_SNAPSHOT',
+            'WAITING_TASK',
+            'STARTING_UP',
+            'CLEANING_UP',
+          ],
+        },
+      },
+      data: {
+        status: 'FAILED',
+        errorMessage: 'Ejecución interrumpida por reinicio del sistema',
+        completedAt: new Date(),
+      },
+    });
+
+    if (orphaned.count > 0) {
+      this.logger.warn(
+        `${orphaned.count} ejecuciones huérfanas marcadas como FAILED`,
+      );
+    }
   }
 }
