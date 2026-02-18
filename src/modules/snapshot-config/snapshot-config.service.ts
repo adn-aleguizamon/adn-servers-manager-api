@@ -4,10 +4,13 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  Inject,
+  forwardRef,
 } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { NetcupServersService } from '../netcup/netcup-servers.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { SnapshotSchedulerService } from '../snapshot-execution/snapshot-scheduler.service';
 import { CreateSnapshotConfigDto } from './dto/create-snapshot-config.dto';
 import { UpdateSnapshotConfigDto } from './dto/update-snapshot-config.dto';
 // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-assignment
@@ -21,6 +24,8 @@ export class SnapshotConfigService {
     private readonly prisma: PrismaService,
     private readonly netcupServers: NetcupServersService,
     private readonly auditLogService: AuditLogService,
+    @Inject(forwardRef(() => SnapshotSchedulerService))
+    private readonly schedulerService: SnapshotSchedulerService,
   ) {}
 
   async findAll(query: {
@@ -171,6 +176,8 @@ export class SnapshotConfigService {
       `Config creada para servidor ${config.netcupServerId} por ${userEmail}`,
     );
 
+    await this.schedulerService.reloadConfig(config.id);
+
     return config;
   }
 
@@ -214,6 +221,8 @@ export class SnapshotConfigService {
 
     this.logger.log(`Config ${id} actualizada por ${userEmail}`);
 
+    await this.schedulerService.reloadConfig(config.id);
+
     return config;
   }
 
@@ -242,6 +251,8 @@ export class SnapshotConfigService {
     });
 
     this.logger.log(`Config ${id} eliminada por ${userEmail}`);
+
+    this.schedulerService.unscheduleConfig(id);
 
     return {
       message: 'Configuración eliminada exitosamente',
@@ -281,6 +292,8 @@ export class SnapshotConfigService {
     this.logger.log(
       `Config ${id} ${newEnabled ? 'habilitada' : 'deshabilitada'} por ${userEmail}`,
     );
+
+    await this.schedulerService.reloadConfig(id);
 
     return {
       id: updated.id,
