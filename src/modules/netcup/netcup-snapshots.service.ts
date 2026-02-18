@@ -1,0 +1,101 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { NetcupApiService } from './netcup-api.service';
+import {
+  NetcupSnapshot,
+  DryRunResult,
+  CreateSnapshotResult,
+} from './types/netcup.types';
+
+@Injectable()
+export class NetcupSnapshotsService {
+  private readonly logger = new Logger(NetcupSnapshotsService.name);
+
+  constructor(private readonly api: NetcupApiService) {}
+
+  async listSnapshots(serverId: number): Promise<NetcupSnapshot[]> {
+    this.logger.debug(`Listando snapshots del servidor ${serverId}`);
+    const snapshots = await this.api.get<NetcupSnapshot[]>(
+      `/servers/${serverId}/snapshots`,
+    );
+    this.logger.debug(
+      `${snapshots.length} snapshots encontrados para servidor ${serverId}`,
+    );
+    return snapshots;
+  }
+
+  async getSnapshot(serverId: number, name: string): Promise<NetcupSnapshot> {
+    this.logger.debug(
+      `Obteniendo detalle del snapshot '${name}' del servidor ${serverId}`,
+    );
+    const snapshot = await this.api.get<NetcupSnapshot>(
+      `/servers/${serverId}/snapshots/${name}`,
+    );
+    return snapshot;
+  }
+
+  async dryRun(
+    serverId: number,
+    diskName: string,
+    onlineSnapshot: boolean,
+  ): Promise<DryRunResult> {
+    this.logger.log(
+      `Ejecutando dryrun para servidor ${serverId}: disk=${diskName}, online=${onlineSnapshot}`,
+    );
+
+    const result = await this.api.post<DryRunResult>(
+      `/servers/${serverId}/snapshots/dryrun`,
+      {
+        diskName,
+        onlineSnapshot,
+      },
+    );
+
+    if (result.canCreate) {
+      this.logger.log(
+        `Dryrun exitoso para servidor ${serverId}: snapshot puede crearse`,
+      );
+    } else {
+      this.logger.log(
+        `Dryrun falló para servidor ${serverId}: ${result.errors.join(', ')}`,
+      );
+    }
+
+    return result;
+  }
+
+  async createSnapshot(
+    serverId: number,
+    name: string,
+    description: string,
+    diskName: string,
+    onlineSnapshot: boolean,
+  ): Promise<CreateSnapshotResult> {
+    this.logger.log(
+      `Creando snapshot '${name}' para servidor ${serverId}: disk=${diskName}, online=${onlineSnapshot}`,
+    );
+
+    const result = await this.api.post<CreateSnapshotResult>(
+      `/servers/${serverId}/snapshots`,
+      {
+        name,
+        description,
+        diskName,
+        onlineSnapshot,
+      },
+    );
+
+    this.logger.log(
+      `Snapshot '${name}' creado para servidor ${serverId}. Task UUID: ${result.task.uuid}, Estado: ${result.state}`,
+    );
+
+    return result;
+  }
+
+  async deleteSnapshot(serverId: number, name: string): Promise<void> {
+    this.logger.log(`Eliminando snapshot '${name}' del servidor ${serverId}`);
+
+    await this.api.delete(`/servers/${serverId}/snapshots/${name}`);
+
+    this.logger.log(`Snapshot '${name}' eliminado del servidor ${serverId}`);
+  }
+}
