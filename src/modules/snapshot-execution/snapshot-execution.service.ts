@@ -299,62 +299,88 @@ export class SnapshotExecutionService {
       },
     });
 
-    await this.log(executionId, 'error', `Ejecución falló: ${error.message}`);
-
-    const execution = await this.prisma.snapshotExecution.findUnique({
-      where: { id: executionId },
+    await this.log(executionId, 'error', `Ejecución falló: ${error.message}`, {
+      errorType: error.constructor.name,
+      errorMessage: error.message,
+      serverId: config.netcupServerId,
+      serverName: config.netcupServerName,
+      stackTrace: error.stack?.split('\n').slice(0, 5),
     });
 
-    if (execution?.serverWasShutdown && !execution?.serverWasStarted) {
-      await this.log(
-        executionId,
-        'warn',
-        'Intentando recuperación: encender servidor que quedó apagado',
-      );
-
-      try {
-        const state = await this.netcupServers.getServerState(
-          config.netcupServerId,
-        );
-
-        if (state.toUpperCase() === 'SHUTOFF') {
-          await this.netcupServers.startServer(config.netcupServerId);
-          await this.netcupServers.waitForState(
-            config.netcupServerId,
-            'RUNNING',
-            300000,
-          );
-
-          await this.prisma.snapshotExecution.update({
-            where: { id: executionId },
-            data: { serverWasStarted: true },
-          });
-
-          await this.log(
-            executionId,
-            'info',
-            'Recuperación exitosa: servidor encendido',
-          );
-        }
-      } catch (recoveryError) {
-        const recoveryErrorMessage =
-          recoveryError instanceof Error
-            ? recoveryError.message
-            : String(recoveryError);
-        await this.log(
-          executionId,
-          'error',
-          `Recuperación falló: no se pudo encender el servidor. ${recoveryErrorMessage}`,
-        );
-      }
-    }
+    await this.attemptServerRecovery(config, executionId);
 
     await this.auditLogService.create({
       action: 'execution.failed',
       entityType: 'snapshot_execution',
       entityId: executionId,
-      changes: { error: error.message },
+      changes: { error: error.message, serverId: config.netcupServerId },
     });
+  }
+
+  private async attemptServerRecovery(
+    config: SnapshotConfig,
+    executionId: string,
+  ): Promise<void> {
+    const execution = await this.prisma.snapshotExecution.findUnique({
+      where: { id: executionId },
+    });
+
+    if (!execution?.serverWasShutdown || execution?.serverWasStarted) {
+      return;
+    }
+
+    await this.log(
+      executionId,
+      'warn',
+      'Intentando recuperación: encender servidor que quedó apagado',
+    );
+
+    try {
+      const state = await this.netcupServers.getServerState(
+        config.netcupServerId,
+      );
+
+      if (state.toUpperCase() === 'SHUTOFF') {
+        await this.netcupServers.startServer(config.netcupServerId);
+        await this.netcupServers.waitForState(
+          config.netcupServerId,
+          'RUNNING',
+          300000,
+        );
+
+        await this.prisma.snapshotExecution.update({
+          where: { id: executionId },
+          data: { serverWasStarted: true },
+        });
+
+        await this.log(
+          executionId,
+          'info',
+          'Recuperación exitosa: servidor encendido',
+        );
+      } else {
+        await this.log(
+          executionId,
+          'info',
+          `Servidor ya está en estado ${state}, no requiere recuperación`,
+        );
+      }
+    } catch (recoveryError) {
+      const recoveryErrorMessage =
+        recoveryError instanceof Error
+          ? recoveryError.message
+          : String(recoveryError);
+
+      await this.log(
+        executionId,
+        'error',
+        `CRÍTICO: Recuperación falló. Servidor ${config.netcupServerId} puede estar apagado. Error: ${recoveryErrorMessage}`,
+      );
+
+      this.logger.error(
+        `CRITICAL: Server ${config.netcupServerId} (${config.netcupServerName}) may be DOWN after failed recovery`,
+      );
+    }
   }
 
   private generateSnapshotName(serverId: number): string {
