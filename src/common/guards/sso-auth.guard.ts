@@ -7,12 +7,13 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
+import { AuthenticatedUser } from '../types/authenticated-user.type';
 
 interface SsoJwtPayload {
   sub: string;
   email: string;
   name: string;
-  role: string;
+  role: AuthenticatedUser['role'];
   tenant_id: string;
   tenant_name: string;
   app_id: string;
@@ -32,7 +33,7 @@ export class SsoAuthGuard implements CanActivate {
 
     const token = this.extractToken(request);
     if (!token) {
-      throw new UnauthorizedException('No authentication token provided');
+      throw new UnauthorizedException('Token no proporcionado');
     }
 
     try {
@@ -40,7 +41,7 @@ export class SsoAuthGuard implements CanActivate {
         secret: this.configService.get<string>('sso.jwtSecret'),
       });
 
-      request['user'] = {
+      const user: AuthenticatedUser = {
         id: payload.sub,
         email: payload.email,
         name: payload.name,
@@ -49,9 +50,11 @@ export class SsoAuthGuard implements CanActivate {
         tenantName: payload.tenant_name,
       };
 
+      request['user'] = user;
+
       return true;
     } catch {
-      throw new UnauthorizedException('Invalid or expired SSO token');
+      throw new UnauthorizedException('Token inválido o expirado');
     }
   }
 

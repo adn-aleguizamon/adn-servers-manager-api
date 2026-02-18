@@ -17,7 +17,7 @@ import { AuthService } from './auth.service';
 import { CallbackQueryDto } from './dto/callback-query.dto';
 import { SsoAuthGuard } from '../../common/guards/sso-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { AuthUserDto } from './dto/auth-user.dto';
+import { AuthenticatedUser } from '../../common/types/authenticated-user.type';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -216,7 +216,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Obtiene datos del usuario autenticado' })
   @ApiResponse({ status: 200, description: 'Datos del usuario' })
   @ApiResponse({ status: 401, description: 'No autenticado' })
-  me(@CurrentUser() user: AuthUserDto) {
+  me(@CurrentUser() user: AuthenticatedUser) {
     return user;
   }
 }
