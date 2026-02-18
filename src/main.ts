@@ -34,15 +34,26 @@ async function bootstrap() {
   );
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('ADN Servers Manager API')
-    .setDescription(
-      'API para gestión automatizada de snapshots de servidores Netcup',
+    .setTitle('ADN Netcup Snapshot Manager API')
+    .setDescription('API para automatización de snapshots de servidores Netcup')
+    .setVersion('1.0')
+    .addBearerAuth(
+      { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      'JWT-auth',
     )
-    .setVersion('0.0.1')
-    .addBearerAuth()
+    .addCookieAuth('access_token')
+    .addTag('auth', 'Autenticación SSO')
+    .addTag('snapshot-configs', 'Configuración de snapshots automáticos')
+    .addTag('snapshot-executions', 'Ejecuciones de snapshots')
+    .addTag('netcup', 'Proxy a API de Netcup')
+    .addTag('audit-logs', 'Logs de auditoría')
+    .addTag('health', 'Health checks')
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+
+  if (process.env.NODE_ENV !== 'production') {
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = process.env.PORT || 4000;
   await app.listen(port);
