@@ -9,10 +9,11 @@ import { NetcupServersService } from './netcup-servers.service';
 import { NetcupSnapshotsService } from './netcup-snapshots.service';
 import { NetcupTasksService } from './netcup-tasks.service';
 import { NetcupAuthController } from './netcup-auth.controller';
+import { NetcupProxyController } from './netcup-proxy.controller';
 
 @Module({
   imports: [HttpModule, JwtModule, PrismaModule, AuditLogModule],
-  controllers: [NetcupAuthController],
+  controllers: [NetcupAuthController, NetcupProxyController],
   providers: [
     NetcupApiService,
     NetcupAuthService,
