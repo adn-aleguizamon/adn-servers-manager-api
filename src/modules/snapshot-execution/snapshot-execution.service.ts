@@ -253,17 +253,22 @@ export class SnapshotExecutionService {
     }
 
     if (toDelete.length > 0) {
+      let deletedCount = 0;
       for (const name of toDelete) {
         try {
           await this.netcupSnapshots.deleteSnapshot(serverId, name);
+          deletedCount++;
+          await this.log(executionId, 'debug', `Snapshot eliminado: ${name}`);
+          await new Promise((resolve) => setTimeout(resolve, 2000));
         } catch (error) {
           const errorMessage =
             error instanceof Error ? error.message : String(error);
           await this.log(
             executionId,
             'warn',
-            `Error eliminando snapshot ${name}`,
+            `Error eliminando snapshot ${name}: ${errorMessage}`,
             {
+              snapshotName: name,
               error: errorMessage,
             },
           );
@@ -273,12 +278,19 @@ export class SnapshotExecutionService {
       await this.log(
         executionId,
         'info',
-        `Limpieza: ${toDelete.length} snapshots antiguos eliminados`,
-        { deleted: toDelete },
+        `Limpieza: ${deletedCount} snapshots antiguos eliminados`,
+        { deleted: toDelete.slice(0, deletedCount) },
       );
-    }
 
-    return toDelete.length;
+      return deletedCount;
+    } else {
+      await this.log(
+        executionId,
+        'debug',
+        'Limpieza: no hay snapshots para eliminar',
+      );
+      return 0;
+    }
   }
 
   private async handleFailure(
