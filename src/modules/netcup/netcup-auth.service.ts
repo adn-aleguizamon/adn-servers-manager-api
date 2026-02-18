@@ -2,15 +2,40 @@ import {
   Injectable,
   Logger,
   ServiceUnavailableException,
+  BadRequestException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
 import { PrismaService } from '../../database/prisma.service';
+import { NetcupOAuthToken } from '@prisma/client';
+import { DeviceFlowStartResponseDto, AuthStatusResponseDto } from './dto';
+
+interface DeviceFlowResponse {
+  device_code: string;
+  user_code: string;
+  verification_uri: string;
+  expires_in: number;
+  interval: number;
+}
+
+interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+  scope?: string;
+}
+
+interface TokenErrorResponse {
+  error: string;
+  error_description?: string;
+}
 
 @Injectable()
 export class NetcupAuthService {
   private readonly logger = new Logger(NetcupAuthService.name);
   private readonly oauthTokenUrl: string;
+  private readonly oauthDeviceUrl: string;
 
   constructor(
     private readonly httpService: HttpService,
@@ -18,6 +43,9 @@ export class NetcupAuthService {
     private readonly configService: ConfigService,
   ) {
     this.oauthTokenUrl = this.configService.get<string>('netcup.oauthTokenUrl');
+    this.oauthDeviceUrl = this.configService.get<string>(
+      'netcup.oauthDeviceUrl',
+    );
   }
 
   async getValidToken(): Promise<string> {
@@ -40,19 +68,124 @@ export class NetcupAuthService {
     return token.accessToken;
   }
 
-  private async refreshToken(token: {
-    id: string;
-    refreshToken: string;
-  }): Promise<string> {
+  async startDeviceFlow(): Promise<DeviceFlowStartResponseDto> {
     try {
-      const response = await this.httpService.axiosRef.post<{
-        access_token: string;
-        refresh_token: string;
-        expires_in: number;
-      }>(this.oauthTokenUrl, {
-        grant_type: 'refresh_token',
-        refresh_token: token.refreshToken,
-      });
+      this.logger.log('Iniciando Device Flow con Netcup');
+
+      const response = await this.httpService.axiosRef.post<DeviceFlowResponse>(
+        this.oauthDeviceUrl,
+        {},
+      );
+
+      this.logger.log(
+        `Device Flow iniciado. User code: ${response.data.user_code}`,
+      );
+
+      return {
+        userCode: response.data.user_code,
+        verificationUri: response.data.verification_uri,
+        expiresIn: response.data.expires_in,
+        deviceCode: response.data.device_code,
+        interval: response.data.interval,
+      };
+    } catch (error) {
+      this.logger.error('Error al iniciar Device Flow', error);
+      throw new ServiceUnavailableException(
+        'No se pudo iniciar el flujo de autenticación con Netcup',
+      );
+    }
+  }
+
+  async completeDeviceFlow(
+    deviceCode: string,
+    createdBy: string,
+  ): Promise<void> {
+    try {
+      this.logger.log('Iniciando polling para completar Device Flow');
+
+      const pollInterval = 5000;
+      const maxAttempts = 120;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          const response = await this.httpService.axiosRef.post<
+            TokenResponse | TokenErrorResponse
+          >(this.oauthTokenUrl, {
+            grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+            device_code: deviceCode,
+          });
+
+          if ('access_token' in response.data) {
+            await this.saveTokens(response.data, createdBy);
+            this.logger.log('Device Flow completado exitosamente');
+            return;
+          }
+        } catch (error) {
+          const axiosError = error as {
+            response?: { data?: TokenErrorResponse };
+          };
+          const errorData = axiosError?.response?.data;
+
+          if (errorData?.error === 'authorization_pending') {
+            this.logger.debug(
+              `Intento ${attempt}/${maxAttempts}: Usuario aún no ha autorizado`,
+            );
+            await new Promise((resolve) => setTimeout(resolve, pollInterval));
+            continue;
+          }
+
+          if (errorData?.error === 'slow_down') {
+            this.logger.warn('Rate limit alcanzado, aumentando intervalo');
+            await new Promise((resolve) =>
+              setTimeout(resolve, pollInterval + 5000),
+            );
+            continue;
+          }
+
+          if (errorData?.error === 'expired_token') {
+            throw new BadRequestException(
+              'El código de dispositivo ha expirado. Por favor, inicie el flujo nuevamente.',
+            );
+          }
+
+          if (errorData?.error === 'access_denied') {
+            throw new BadRequestException(
+              'El usuario rechazó la autorización.',
+            );
+          }
+
+          throw error;
+        }
+      }
+
+      throw new BadRequestException(
+        'Timeout esperando autorización del usuario. Por favor, intente nuevamente.',
+      );
+    } catch (error) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof ServiceUnavailableException
+      ) {
+        throw error;
+      }
+      this.logger.error('Error al completar Device Flow', error);
+      throw new ServiceUnavailableException(
+        'Error al completar el flujo de autenticación con Netcup',
+      );
+    }
+  }
+
+  async refreshToken(token: NetcupOAuthToken): Promise<string> {
+    try {
+      this.logger.log('Renovando token de Netcup');
+
+      const response = await this.httpService.axiosRef.post<TokenResponse>(
+        this.oauthTokenUrl,
+        {
+          grant_type: 'refresh_token',
+          refresh_token: token.refreshToken,
+        },
+      );
 
       await this.prisma.netcupOAuthToken.update({
         where: { id: token.id },
@@ -67,9 +200,79 @@ export class NetcupAuthService {
       return response.data.access_token;
     } catch (error) {
       this.logger.error('Error al renovar token de Netcup', error);
+
+      await this.prisma.netcupOAuthToken.update({
+        where: { id: token.id },
+        data: { isActive: false },
+      });
+
       throw new ServiceUnavailableException(
-        'No se pudo renovar el token de Netcup',
+        'No se pudo renovar el token de Netcup. Por favor, vuelva a autenticarse.',
       );
     }
+  }
+
+  async revokeToken(): Promise<void> {
+    try {
+      const token = await this.prisma.netcupOAuthToken.findFirst({
+        where: { isActive: true },
+      });
+
+      if (!token) {
+        this.logger.warn('No hay token activo para revocar');
+        return;
+      }
+
+      await this.prisma.netcupOAuthToken.update({
+        where: { id: token.id },
+        data: { isActive: false },
+      });
+
+      this.logger.log('Token de Netcup revocado exitosamente');
+    } catch (error) {
+      this.logger.error('Error al revocar token de Netcup', error);
+      throw new ServiceUnavailableException(
+        'No se pudo revocar la conexión con Netcup',
+      );
+    }
+  }
+
+  async getAuthStatus(): Promise<AuthStatusResponseDto> {
+    const token = await this.prisma.netcupOAuthToken.findFirst({
+      where: { isActive: true },
+    });
+
+    if (!token) {
+      return { authenticated: false };
+    }
+
+    return {
+      authenticated: true,
+      expiresAt: token.expiresAt,
+    };
+  }
+
+  private async saveTokens(
+    tokenData: TokenResponse,
+    createdBy: string,
+  ): Promise<void> {
+    await this.prisma.netcupOAuthToken.updateMany({
+      where: { isActive: true },
+      data: { isActive: false },
+    });
+
+    await this.prisma.netcupOAuthToken.create({
+      data: {
+        accessToken: tokenData.access_token,
+        refreshToken: tokenData.refresh_token,
+        tokenType: tokenData.token_type,
+        expiresAt: new Date(Date.now() + tokenData.expires_in * 1000),
+        scope: tokenData.scope,
+        isActive: true,
+        createdBy,
+      },
+    });
+
+    this.logger.log('Tokens de Netcup guardados en base de datos');
   }
 }

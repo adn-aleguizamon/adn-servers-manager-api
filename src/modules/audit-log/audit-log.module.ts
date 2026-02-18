@@ -1,4 +1,10 @@
 import { Module } from '@nestjs/common';
+import { PrismaModule } from '../../database/prisma.module';
+import { AuditLogService } from './audit-log.service';
 
-@Module({})
+@Module({
+  imports: [PrismaModule],
+  providers: [AuditLogService],
+  exports: [AuditLogService],
+})
 export class AuditLogModule {}
