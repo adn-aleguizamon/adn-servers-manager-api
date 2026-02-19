@@ -90,7 +90,7 @@ describe('SnapshotConfigService', () => {
 
       expect(netcupServers.getServer).toHaveBeenCalledWith(831117);
       expect(prisma.snapshotConfig.create).toHaveBeenCalled();
-      expect(scheduler.scheduleConfig).toHaveBeenCalled();
+      expect(scheduler.reloadConfig).toHaveBeenCalled();
       expect(result).toEqual(mockConfig);
     });
   });

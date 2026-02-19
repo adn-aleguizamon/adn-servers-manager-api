@@ -325,12 +325,70 @@ export class SnapshotConfigService {
   }
 
   private validateCronExpression(schedule: string): void {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
-      cronParser.parseExpression(schedule);
-    } catch {
-      throw new BadRequestException(`Expresión cron inválida: ${schedule}`);
+    // Validación de formato cron estándar (5 campos: minuto hora día mes día-semana)
+    const parts = schedule.trim().split(/\s+/);
+    
+    if (parts.length !== 5) {
+      throw new BadRequestException(
+        `Expresión cron inválida: ${schedule}. Debe tener 5 campos (minuto hora día mes día-semana)`,
+      );
     }
+
+    // Validar cada campo
+    const validations = [
+      { min: 0, max: 59, name: 'minuto' },      // minuto
+      { min: 0, max: 23, name: 'hora' },        // hora
+      { min: 1, max: 31, name: 'día' },         // día del mes
+      { min: 1, max: 12, name: 'mes' },         // mes
+      { min: 0, max: 6, name: 'día-semana' },   // día de la semana
+    ];
+
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      const validation = validations[i];
+
+      // Permitir *, */n, n, n-m, n,m
+      if (part === '*') continue;
+      
+      if (part.includes('/')) {
+        const [base, step] = part.split('/');
+        if (base !== '*' && !this.isValidCronValue(base, validation.min, validation.max)) {
+          throw new BadRequestException(`Expresión cron inválida en ${validation.name}: ${part}`);
+        }
+        if (!this.isValidCronValue(step, 1, validation.max)) {
+          throw new BadRequestException(`Expresión cron inválida en ${validation.name}: ${part}`);
+        }
+        continue;
+      }
+
+      if (part.includes(',')) {
+        const values = part.split(',');
+        for (const value of values) {
+          if (!this.isValidCronValue(value, validation.min, validation.max)) {
+            throw new BadRequestException(`Expresión cron inválida en ${validation.name}: ${value}`);
+          }
+        }
+        continue;
+      }
+
+      if (part.includes('-')) {
+        const [start, end] = part.split('-');
+        if (!this.isValidCronValue(start, validation.min, validation.max) ||
+            !this.isValidCronValue(end, validation.min, validation.max)) {
+          throw new BadRequestException(`Expresión cron inválida en ${validation.name}: ${part}`);
+        }
+        continue;
+      }
+
+      if (!this.isValidCronValue(part, validation.min, validation.max)) {
+        throw new BadRequestException(`Expresión cron inválida en ${validation.name}: ${part}`);
+      }
+    }
+  }
+
+  private isValidCronValue(value: string, min: number, max: number): boolean {
+    const num = parseInt(value, 10);
+    return !isNaN(num) && num >= min && num <= max;
   }
 
   private calculateNextExecution(

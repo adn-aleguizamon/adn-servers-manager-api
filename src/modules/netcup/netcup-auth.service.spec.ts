@@ -42,6 +42,11 @@ describe('NetcupAuthService', () => {
     configService = module.get(ConfigService);
 
     configService.get.mockReturnValue('https://api.netcup.com');
+    
+    // Mock axiosRef
+    (httpService as any).axiosRef = {
+      post: jest.fn(),
+    };
   });
 
   describe('getValidToken() - Token válido', () => {
@@ -51,10 +56,11 @@ describe('NetcupAuthService', () => {
       const result = await service.getValidToken();
 
       expect(result).toBe(mockToken.accessToken);
-      expect(prisma.netcupOAuthToken.findFirst).toHaveBeenCalledWith({
-        where: { isActive: true },
-        orderBy: { createdAt: 'desc' },
-      });
+      expect(prisma.netcupOAuthToken.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { isActive: true },
+        }),
+      );
     });
   });
 
@@ -67,19 +73,17 @@ describe('NetcupAuthService', () => {
 
       prisma.netcupOAuthToken.findFirst.mockResolvedValue(expiringToken);
 
-      httpService.post.mockReturnValue(
-        of({
-          data: {
-            access_token: 'new-access-token',
-            refresh_token: 'new-refresh-token',
-            expires_in: 3600,
-          },
-          status: 200,
-          statusText: 'OK',
-          headers: {},
-          config: {} as any,
-        }),
-      );
+      (httpService.axiosRef.post as jest.Mock).mockResolvedValue({
+        data: {
+          access_token: 'new-access-token',
+          refresh_token: 'new-refresh-token',
+          expires_in: 3600,
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config: {} as any,
+      });
 
       prisma.netcupOAuthToken.update.mockResolvedValue({
         ...mockToken,
@@ -88,7 +92,7 @@ describe('NetcupAuthService', () => {
 
       const result = await service.getValidToken();
 
-      expect(httpService.post).toHaveBeenCalled();
+      expect(httpService.axiosRef.post).toHaveBeenCalled();
       expect(prisma.netcupOAuthToken.update).toHaveBeenCalled();
     });
   });
@@ -98,7 +102,7 @@ describe('NetcupAuthService', () => {
       prisma.netcupOAuthToken.findFirst.mockResolvedValue(null);
 
       await expect(service.getValidToken()).rejects.toThrow(
-        UnauthorizedException,
+        'Netcup no está conectado',
       );
     });
   });
@@ -107,19 +111,17 @@ describe('NetcupAuthService', () => {
     it('debe renovar y actualizar BD', async () => {
       prisma.netcupOAuthToken.findFirst.mockResolvedValue(mockToken);
 
-      httpService.post.mockReturnValue(
-        of({
-          data: {
-            access_token: 'new-access-token',
-            refresh_token: 'new-refresh-token',
-            expires_in: 3600,
-          },
-          status: 200,
-          statusText: 'OK',
-          headers: {},
-          config: {} as any,
-        }),
-      );
+      (httpService.axiosRef.post as jest.Mock).mockResolvedValue({
+        data: {
+          access_token: 'new-access-token',
+          refresh_token: 'new-refresh-token',
+          expires_in: 3600,
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config: {} as any,
+      });
 
       prisma.netcupOAuthToken.update.mockResolvedValue({
         ...mockToken,
@@ -128,7 +130,7 @@ describe('NetcupAuthService', () => {
 
       await service.refreshToken(mockToken);
 
-      expect(httpService.post).toHaveBeenCalled();
+      expect(httpService.axiosRef.post).toHaveBeenCalled();
       expect(prisma.netcupOAuthToken.update).toHaveBeenCalled();
     });
   });

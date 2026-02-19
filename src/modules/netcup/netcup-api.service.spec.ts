@@ -30,6 +30,13 @@ describe('NetcupApiService', () => {
 
     configService.get.mockReturnValue('https://api.netcup.com');
     authService.getValidToken.mockResolvedValue('valid-token');
+    
+    // Mock axiosRef
+    (httpService as any).axiosRef = {
+      get: jest.fn(),
+      post: jest.fn(),
+      delete: jest.fn(),
+    };
   });
 
   describe('get() - Request exitoso', () => {
@@ -42,12 +49,12 @@ describe('NetcupApiService', () => {
         config: {} as any,
       };
 
-      httpService.get.mockReturnValue(of(mockResponse) as any);
+      (httpService.axiosRef.get as jest.Mock).mockResolvedValue(mockResponse);
 
       const result = await service.get('/servers/831117');
 
       expect(result).toEqual({ id: 831117, name: 'NUBE11' });
-      expect(httpService.get).toHaveBeenCalled();
+      expect(httpService.axiosRef.get).toHaveBeenCalled();
     });
   });
 
@@ -66,14 +73,14 @@ describe('NetcupApiService', () => {
         config: {} as any,
       };
 
-      httpService.get
-        .mockReturnValueOnce(throwError(() => error429) as any)
-        .mockReturnValueOnce(of(mockResponse) as any);
+      (httpService.axiosRef.get as jest.Mock)
+        .mockRejectedValueOnce(error429)
+        .mockResolvedValueOnce(mockResponse);
 
       const result = await service.get('/servers');
 
       expect(result).toEqual({ success: true });
-      expect(httpService.get).toHaveBeenCalledTimes(2);
+      expect(httpService.axiosRef.get).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -92,14 +99,14 @@ describe('NetcupApiService', () => {
         config: {} as any,
       };
 
-      httpService.get
-        .mockReturnValueOnce(throwError(() => error500) as any)
-        .mockReturnValueOnce(of(mockResponse) as any);
+      (httpService.axiosRef.get as jest.Mock)
+        .mockRejectedValueOnce(error500)
+        .mockResolvedValueOnce(mockResponse);
 
       const result = await service.get('/servers');
 
       expect(result).toEqual({ success: true });
-      expect(httpService.get).toHaveBeenCalledTimes(2);
+      expect(httpService.axiosRef.get).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -110,10 +117,10 @@ describe('NetcupApiService', () => {
         isAxiosError: true,
       } as AxiosError;
 
-      httpService.get.mockReturnValue(throwError(() => error404));
+      (httpService.axiosRef.get as jest.Mock).mockRejectedValue(error404);
 
       await expect(service.get('/servers/999999')).rejects.toThrow();
-      expect(httpService.get).toHaveBeenCalledTimes(1);
+      expect(httpService.axiosRef.get).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -124,10 +131,10 @@ describe('NetcupApiService', () => {
         isAxiosError: true,
       } as AxiosError;
 
-      httpService.get.mockReturnValue(throwError(() => error500));
+      (httpService.axiosRef.get as jest.Mock).mockRejectedValue(error500);
 
       await expect(service.get('/servers')).rejects.toThrow();
-      expect(httpService.get).toHaveBeenCalledTimes(3);
+      expect(httpService.axiosRef.get).toHaveBeenCalledTimes(3);
     });
   });
 
@@ -141,13 +148,13 @@ describe('NetcupApiService', () => {
         config: {} as any,
       };
 
-      httpService.get.mockReturnValue(of(mockResponse) as any);
+      (httpService.axiosRef.get as jest.Mock).mockResolvedValue(mockResponse);
 
       await service.get('/servers');
 
       expect(authService.getValidToken).toHaveBeenCalled();
-      expect(httpService.get).toHaveBeenCalledWith(
-        expect.any(String),
+      expect(httpService.axiosRef.get).toHaveBeenCalledWith(
+        expect.stringContaining('/servers'),
         expect.objectContaining({
           headers: expect.objectContaining({
             Authorization: 'Bearer valid-token',

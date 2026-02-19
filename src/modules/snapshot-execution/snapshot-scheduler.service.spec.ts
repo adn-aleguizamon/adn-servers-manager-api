@@ -120,17 +120,32 @@ describe('SnapshotSchedulerService', () => {
 
   describe('onModuleInit()', () => {
     it('debe respetar SNAPSHOT_AUTOMATION_ENABLED=false', async () => {
-      const testConfigService = { get: () => 'false' } as any;
+      const testConfigService = { 
+        get: jest.fn((key: string) => {
+          if (key === 'SNAPSHOT_AUTOMATION_ENABLED') return 'false';
+          return undefined;
+        })
+      } as any;
+      const testPrisma = {
+        snapshotConfig: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+      } as any;
+      const testSchedulerRegistry = {
+        addCronJob: jest.fn(),
+        deleteCronJob: jest.fn(),
+        getCronJobs: jest.fn().mockReturnValue(new Map()),
+      } as any;
       const testService = new SnapshotSchedulerService(
-        prisma,
-        executionService as any,
+        testSchedulerRegistry,
+        testPrisma,
         testConfigService,
-        schedulerRegistry as any,
+        executionService as any,
       );
 
       await testService.onModuleInit();
 
-      expect(prisma.snapshotConfig.findMany).not.toHaveBeenCalled();
+      expect(testPrisma.snapshotConfig.findMany).not.toHaveBeenCalled();
     });
   });
 });

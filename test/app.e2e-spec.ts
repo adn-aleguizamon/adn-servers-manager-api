@@ -35,7 +35,7 @@ describe('AppController (e2e)', () => {
       .expect(200)
       .expect((res) => {
         expect(res.body).toHaveProperty('status', 'ok');
-        expect(res.body).toHaveProperty('timestamp');
+        expect(res.body).toHaveProperty('info');
       });
   });
 });
