@@ -120,11 +120,11 @@ describe('SnapshotSchedulerService', () => {
 
   describe('onModuleInit()', () => {
     it('debe respetar SNAPSHOT_AUTOMATION_ENABLED=false', async () => {
-      const testConfigService = { 
+      const testConfigService = {
         get: jest.fn((key: string) => {
           if (key === 'SNAPSHOT_AUTOMATION_ENABLED') return 'false';
           return undefined;
-        })
+        }),
       } as any;
       const testPrisma = {
         snapshotConfig: {

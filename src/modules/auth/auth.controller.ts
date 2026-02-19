@@ -10,7 +10,14 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+  ApiBearerAuth,
+  ApiBadRequestResponse,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
@@ -19,7 +26,7 @@ import { SsoAuthGuard } from '../../common/guards/sso-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../../common/types/authenticated-user.type';
 
-@ApiTags('Auth')
+@ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
@@ -42,7 +49,11 @@ export class AuthController {
   }
 
   @Get('login')
-  @ApiOperation({ summary: 'Inicia flujo OAuth2 con SSO ADN' })
+  @ApiOperation({
+    summary: 'Iniciar flujo OAuth2 con SSO ADN',
+    description:
+      'Redirige al usuario al SSO de ADN para autenticación mediante OAuth2 con PKCE',
+  })
   @ApiResponse({
     status: 302,
     description: 'Redirige al SSO para autenticación',
@@ -81,11 +92,16 @@ export class AuthController {
   }
 
   @Get('callback')
-  @ApiOperation({ summary: 'Callback OAuth2 del SSO' })
+  @ApiOperation({
+    summary: 'Callback OAuth2 del SSO',
+    description:
+      'Recibe el authorization code del SSO y lo intercambia por tokens de acceso',
+  })
   @ApiResponse({
     status: 302,
     description: 'Redirige al frontend con tokens en cookies',
   })
+  @ApiBadRequestResponse({ description: 'Estado inválido o código faltante' })
   async callback(
     @Query() query: CallbackQueryDto,
     @Req() req: Request,
@@ -146,12 +162,13 @@ export class AuthController {
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Renueva tokens usando refresh_token' })
-  @ApiResponse({ status: 200, description: 'Tokens renovados exitosamente' })
-  @ApiResponse({
-    status: 401,
-    description: 'Refresh token inválido o expirado',
+  @ApiOperation({
+    summary: 'Renovar tokens de acceso',
+    description:
+      'Renueva el access token usando el refresh token almacenado en cookies',
   })
+  @ApiResponse({ status: 200, description: 'Tokens renovados exitosamente' })
+  @ApiUnauthorizedResponse({ description: 'Refresh token inválido o expirado' })
   async refresh(@Req() req: Request, @Res() res: Response) {
     const cookies = req.cookies as Record<string, string> | undefined;
     const refreshToken = cookies?.refresh_token;
@@ -195,8 +212,13 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @UseGuards(SsoAuthGuard)
-  @ApiOperation({ summary: 'Cierra sesión y revoca tokens' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Cerrar sesión',
+    description: 'Cierra la sesión del usuario y revoca los tokens en el SSO',
+  })
   @ApiResponse({ status: 200, description: 'Sesión cerrada exitosamente' })
+  @ApiUnauthorizedResponse({ description: 'No autenticado' })
   async logout(@Req() req: Request, @Res() res: Response) {
     const cookies = req.cookies as Record<string, string> | undefined;
     const refreshToken = cookies?.refresh_token;
@@ -213,9 +235,16 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(SsoAuthGuard)
-  @ApiOperation({ summary: 'Obtiene datos del usuario autenticado' })
-  @ApiResponse({ status: 200, description: 'Datos del usuario' })
-  @ApiResponse({ status: 401, description: 'No autenticado' })
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Obtener perfil del usuario',
+    description: 'Retorna los datos del usuario autenticado desde el SSO',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Datos del usuario obtenidos exitosamente',
+  })
+  @ApiUnauthorizedResponse({ description: 'No autenticado' })
   me(@CurrentUser() user: AuthenticatedUser) {
     return user;
   }

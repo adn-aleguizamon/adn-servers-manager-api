@@ -2,7 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import * as request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { generateTestJWT, TEST_USERS, cleanDatabase } from './helpers/test-utils';
+import {
+  generateTestJWT,
+  TEST_USERS,
+  cleanDatabase,
+} from './helpers/test-utils';
 
 describe('Snapshot Configs (e2e)', () => {
   let app: INestApplication;

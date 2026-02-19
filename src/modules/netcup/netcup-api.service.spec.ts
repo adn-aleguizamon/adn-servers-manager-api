@@ -30,7 +30,7 @@ describe('NetcupApiService', () => {
 
     configService.get.mockReturnValue('https://api.netcup.com');
     authService.getValidToken.mockResolvedValue('valid-token');
-    
+
     // Mock axiosRef
     (httpService as any).axiosRef = {
       get: jest.fn(),

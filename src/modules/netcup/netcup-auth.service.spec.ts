@@ -42,7 +42,7 @@ describe('NetcupAuthService', () => {
     configService = module.get(ConfigService);
 
     configService.get.mockReturnValue('https://api.netcup.com');
-    
+
     // Mock axiosRef
     (httpService as any).axiosRef = {
       post: jest.fn(),

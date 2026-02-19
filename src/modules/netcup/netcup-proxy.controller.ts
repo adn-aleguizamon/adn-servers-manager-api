@@ -9,6 +9,17 @@ import {
   ServiceUnavailableException,
   BadGatewayException,
 } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiParam,
+  ApiUnauthorizedResponse,
+  ApiNotFoundResponse,
+  ApiBadGatewayResponse,
+  ApiServiceUnavailableResponse,
+} from '@nestjs/swagger';
 import { SsoAuthGuard } from '../../common/guards/sso-auth.guard';
 import { NetcupServersService } from './netcup-servers.service';
 import { NetcupSnapshotsService } from './netcup-snapshots.service';
@@ -19,8 +30,10 @@ interface EnrichedServer extends NetcupServer {
   hasSnapshotConfig: boolean;
 }
 
+@ApiTags('netcup')
 @Controller('netcup')
 @UseGuards(SsoAuthGuard)
+@ApiBearerAuth('JWT-auth')
 export class NetcupProxyController {
   private readonly logger = new Logger(NetcupProxyController.name);
 
@@ -31,6 +44,18 @@ export class NetcupProxyController {
   ) {}
 
   @Get('servers')
+  @ApiOperation({
+    summary: 'Listar servidores Netcup',
+    description:
+      'Obtiene la lista de servidores disponibles en Netcup con indicador de configuración de snapshot',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lista de servidores obtenida exitosamente',
+  })
+  @ApiUnauthorizedResponse({ description: 'No autenticado' })
+  @ApiServiceUnavailableResponse({ description: 'Netcup no está conectado' })
+  @ApiBadGatewayResponse({ description: 'Error al comunicarse con Netcup API' })
   async listServers(): Promise<{ data: EnrichedServer[] }> {
     this.logger.log('Listando servidores de Netcup con enriquecimiento local');
 
@@ -60,6 +85,24 @@ export class NetcupProxyController {
   }
 
   @Get('servers/:id')
+  @ApiOperation({
+    summary: 'Obtener detalle de servidor',
+    description:
+      'Obtiene la información detallada de un servidor Netcup específico',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID del servidor Netcup',
+    example: 831117,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Detalle del servidor obtenido exitosamente',
+  })
+  @ApiNotFoundResponse({ description: 'Servidor no encontrado' })
+  @ApiUnauthorizedResponse({ description: 'No autenticado' })
+  @ApiServiceUnavailableResponse({ description: 'Netcup no está conectado' })
+  @ApiBadGatewayResponse({ description: 'Error al comunicarse con Netcup API' })
   async getServer(
     @Param('id', ParseIntPipe) serverId: number,
   ): Promise<NetcupServer> {
@@ -75,6 +118,24 @@ export class NetcupProxyController {
   }
 
   @Get('servers/:serverId/snapshots')
+  @ApiOperation({
+    summary: 'Listar snapshots de servidor',
+    description:
+      'Obtiene la lista de snapshots existentes de un servidor Netcup',
+  })
+  @ApiParam({
+    name: 'serverId',
+    description: 'ID del servidor Netcup',
+    example: 831117,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lista de snapshots obtenida exitosamente',
+  })
+  @ApiNotFoundResponse({ description: 'Servidor no encontrado' })
+  @ApiUnauthorizedResponse({ description: 'No autenticado' })
+  @ApiServiceUnavailableResponse({ description: 'Netcup no está conectado' })
+  @ApiBadGatewayResponse({ description: 'Error al comunicarse con Netcup API' })
   async listSnapshots(
     @Param('serverId', ParseIntPipe) serverId: number,
   ): Promise<{ data: NetcupSnapshot[] }> {
