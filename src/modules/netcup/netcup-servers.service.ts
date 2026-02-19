@@ -33,8 +33,9 @@ export class NetcupServersService {
     this.serverTimeoutMs = serverTimeoutMinutes * 60 * 1000;
   }
 
-  async listServers(): Promise<NetcupServer[]> {
+  async listServers(forceRefresh = false): Promise<NetcupServer[]> {
     if (
+      !forceRefresh &&
       this.serversCache &&
       Date.now() - this.serversCache.timestamp < this.CACHE_TTL
     ) {
@@ -49,6 +50,11 @@ export class NetcupServersService {
 
     this.logger.debug(`${servers.length} servidores obtenidos de Netcup`);
     return servers;
+  }
+
+  invalidateCache(): void {
+    this.logger.debug('Cache de servidores invalidado');
+    this.serversCache = null;
   }
 
   async getServer(serverId: number): Promise<NetcupServer> {

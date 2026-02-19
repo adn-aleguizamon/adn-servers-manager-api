@@ -570,7 +570,20 @@ export class SnapshotExecutionService implements OnModuleInit {
     const [data, total] = await Promise.all([
       this.prisma.snapshotExecution.findMany({
         where,
-        include: {
+        select: {
+          id: true,
+          configId: true,
+          netcupServerId: true,
+          snapshotName: true,
+          status: true,
+          progress: true,
+          serverWasShutdown: true,
+          serverWasStarted: true,
+          snapshotsCleaned: true,
+          snapshotSize: true,
+          startedAt: true,
+          completedAt: true,
+          triggeredBy: true,
           config: {
             select: {
               netcupServerName: true,
@@ -621,7 +634,22 @@ export class SnapshotExecutionService implements OnModuleInit {
   async findOne(id: string) {
     const execution = await this.prisma.snapshotExecution.findUnique({
       where: { id },
-      include: {
+      select: {
+        id: true,
+        configId: true,
+        netcupServerId: true,
+        snapshotName: true,
+        netcupTaskUuid: true,
+        status: true,
+        progress: true,
+        errorMessage: true,
+        snapshotSize: true,
+        serverWasShutdown: true,
+        serverWasStarted: true,
+        snapshotsCleaned: true,
+        startedAt: true,
+        completedAt: true,
+        triggeredBy: true,
         config: {
           select: {
             netcupServerName: true,
@@ -630,6 +658,14 @@ export class SnapshotExecutionService implements OnModuleInit {
         logs: {
           orderBy: {
             createdAt: 'asc',
+          },
+          take: 200,
+          select: {
+            id: true,
+            level: true,
+            message: true,
+            metadata: true,
+            createdAt: true,
           },
         },
       },
@@ -656,13 +692,7 @@ export class SnapshotExecutionService implements OnModuleInit {
       startedAt: execution.startedAt,
       completedAt: execution.completedAt,
       triggeredBy: execution.triggeredBy,
-      logs: execution.logs.map((log) => ({
-        id: log.id,
-        level: log.level,
-        message: log.message,
-        metadata: log.metadata,
-        createdAt: log.createdAt,
-      })),
+      logs: execution.logs,
     };
   }
 
@@ -683,7 +713,12 @@ export class SnapshotExecutionService implements OnModuleInit {
           in: activeStatuses,
         },
       },
-      include: {
+      select: {
+        id: true,
+        netcupServerId: true,
+        status: true,
+        progress: true,
+        startedAt: true,
         config: {
           select: {
             netcupServerName: true,
