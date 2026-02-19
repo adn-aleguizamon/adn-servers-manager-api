@@ -1,4 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
 import { PrismaModule } from '../../database/prisma.module';
 import { NetcupModule } from '../netcup/netcup.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
@@ -11,6 +12,7 @@ import { SnapshotConfigService } from './snapshot-config.service';
     PrismaModule,
     NetcupModule,
     AuditLogModule,
+    JwtModule,
     forwardRef(() => SnapshotExecutionModule),
   ],
   controllers: [SnapshotConfigController],
