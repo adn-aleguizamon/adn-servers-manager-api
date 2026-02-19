@@ -2,6 +2,10 @@
 -- Issue #25: Configurar Supabase Realtime (publicación, RLS)
 -- This migration configures Row Level Security for Realtime functionality
 
+-- Add tables to the supabase_realtime publication
+ALTER PUBLICATION supabase_realtime ADD TABLE snapshot_executions;
+ALTER PUBLICATION supabase_realtime ADD TABLE snapshot_logs;
+
 -- Enable RLS for snapshot_executions table
 ALTER TABLE snapshot_executions ENABLE ROW LEVEL SECURITY;
 
@@ -20,5 +24,5 @@ CREATE POLICY "Allow anonymous read for realtime"
   FOR SELECT
   USING (true);
 
--- Note: Tables must be manually added to the supabase_realtime publication in Supabase Dashboard
+-- Note: Realtime must also be enabled in Supabase Dashboard
 -- Go to: Database → Replication → Enable Realtime for both tables

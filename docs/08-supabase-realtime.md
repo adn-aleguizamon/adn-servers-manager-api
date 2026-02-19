@@ -20,14 +20,43 @@ Backend (NestJS)                    Supabase                     Frontend (Next.
 
 ## Configuración en Supabase
 
-### 1. Habilitar Realtime en las tablas
+### Configuración Inicial
 
-En el **Supabase Dashboard** → **Database** → **Replication**:
+#### 1. Variables de Entorno
 
-- ✅ Habilitar Realtime para `snapshot_executions`
-- ✅ Habilitar Realtime para `snapshot_logs` (opcional, para logs en vivo)
+Agrega las siguientes variables al archivo `.env`:
 
-### 2. Publicación de tablas
+```env
+# Supabase Realtime
+SUPABASE_URL=https://[PROJECT-REF].supabase.co
+SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+SUPABASE_PROJECT_ID=[PROJECT-REF]
+```
+
+Obtén estas credenciales en: **Supabase Dashboard** → **Settings** → **API**
+
+#### 2. Aplicar Migración
+
+La migración `20260218180000_setup_supabase_realtime` configura automáticamente RLS y publicación:
+
+```bash
+npx prisma migrate deploy
+```
+
+#### 3. Habilitar Realtime en Dashboard
+
+**IMPORTANTE**: Debes habilitar Realtime manualmente en el Dashboard:
+
+1. Ve a **Supabase Dashboard** → **Database** → **Replication**
+2. Habilita Realtime para `snapshot_executions`
+3. Habilita Realtime para `snapshot_logs`
+
+### Detalles de Configuración
+
+#### 1. Publicación de tablas
+
+La migración ejecuta automáticamente:
 
 ```sql
 -- Agregar tablas a la publicación de Realtime
@@ -35,7 +64,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE snapshot_executions;
 ALTER PUBLICATION supabase_realtime ADD TABLE snapshot_logs;
 ```
 
-### 3. Row Level Security
+#### 2. Row Level Security
 
 Como no usamos la autenticación de Supabase, configuramos RLS para permitir lectura pública (el frontend solo lee, nunca escribe):
 
@@ -58,6 +87,31 @@ CREATE POLICY "Allow anonymous read for realtime"
 
 -- Las demás tablas no necesitan RLS (acceso solo desde backend via Prisma)
 ```
+
+#### 3. Verificar Configuración
+
+Ejecuta en el **SQL Editor** de Supabase:
+
+```sql
+-- Verificar publicación
+SELECT * FROM pg_publication_tables
+WHERE pubname = 'supabase_realtime'
+  AND tablename IN ('snapshot_executions', 'snapshot_logs');
+
+-- Verificar RLS
+SELECT schemaname, tablename, rowsecurity
+FROM pg_tables
+WHERE tablename IN ('snapshot_executions', 'snapshot_logs')
+  AND schemaname = 'public';
+
+-- Verificar políticas
+SELECT schemaname, tablename, policyname, permissive, roles, cmd
+FROM pg_policies
+WHERE tablename IN ('snapshot_executions', 'snapshot_logs')
+  AND schemaname = 'public';
+```
+
+> **Nota**: Para más detalles sobre la configuración, consulta `prisma/README-REALTIME.md`
 
 ## Implementación en el Frontend
 

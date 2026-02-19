@@ -266,10 +266,12 @@ describe('SnapshotConfigService', () => {
 
   describe('findAll() - Paginación y filtros', () => {
     it('debe aplicar paginación y filtros correctamente', async () => {
-      prisma.snapshotConfig.findMany.mockResolvedValue([{
-        ...mockConfig,
-        executions: [],
-      }] as any);
+      prisma.snapshotConfig.findMany.mockResolvedValue([
+        {
+          ...mockConfig,
+          executions: [],
+        },
+      ] as any);
       prisma.snapshotConfig.count.mockResolvedValue(1);
 
       const result = await service.findAll({

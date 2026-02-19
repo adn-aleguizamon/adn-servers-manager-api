@@ -41,7 +41,7 @@ describe('NetcupApiService', () => {
         headers: {},
         config: {} as any,
       };
-      
+
       httpService.get.mockReturnValue(of(mockResponse) as any);
 
       const result = await service.get('/servers/831117');
@@ -140,7 +140,7 @@ describe('NetcupApiService', () => {
         headers: {},
         config: {} as any,
       };
-      
+
       httpService.get.mockReturnValue(of(mockResponse) as any);
 
       await service.get('/servers');
