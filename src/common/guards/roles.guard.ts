@@ -20,6 +20,30 @@ export class RolesGuard implements CanActivate {
       user: AuthenticatedUser;
     }>();
 
-    return requiredRoles.includes(user?.role);
+    if (!user) {
+      return false;
+    }
+
+    return this.hasRequiredRole(user.role, requiredRoles);
+  }
+
+  private hasRequiredRole(
+    userRole: AuthenticatedUser['role'],
+    requiredRoles: AuthenticatedUser['role'][],
+  ): boolean {
+    // Definir jerarquía de roles (roles superiores incluyen roles inferiores)
+    const roleHierarchy: Record<string, number> = {
+      viewer: 1,
+      operator: 2,
+      admin: 3,
+      superadmin: 4,
+    };
+
+    const userRoleLevel = roleHierarchy[userRole] || 0;
+
+    return requiredRoles.some((requiredRole) => {
+      const requiredRoleLevel = roleHierarchy[requiredRole] || 0;
+      return userRoleLevel >= requiredRoleLevel;
+    });
   }
 }
