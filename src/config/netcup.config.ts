@@ -3,15 +3,19 @@ import { registerAs } from '@nestjs/config';
 export default registerAs('netcup', () => ({
   apiBaseUrl:
     process.env.NETCUP_API_BASE_URL ||
-    'https://www.servercontrolpanel.de/api/v1',
+    'https://www.servercontrolpanel.de/scp-core/api/v1',
   oauthTokenUrl:
     process.env.NETCUP_OAUTH_TOKEN_URL ||
-    'https://www.servercontrolpanel.de/oauth/token',
+    'https://www.servercontrolpanel.de/realms/scp/protocol/openid-connect/token',
   oauthDeviceUrl:
     process.env.NETCUP_OAUTH_DEVICE_URL ||
-    'https://www.servercontrolpanel.de/oauth/device',
-  oauthClientId: process.env.NETCUP_OAUTH_CLIENT_ID,
-  oauthClientSecret: process.env.NETCUP_OAUTH_CLIENT_SECRET,
+    'https://www.servercontrolpanel.de/realms/scp/protocol/openid-connect/auth/device',
+  oauthRevokeUrl:
+    process.env.NETCUP_OAUTH_REVOKE_URL ||
+    'https://www.servercontrolpanel.de/realms/scp/protocol/openid-connect/revoke',
+  oauthUserInfoUrl:
+    process.env.NETCUP_OAUTH_USERINFO_URL ||
+    'https://www.servercontrolpanel.de/realms/scp/protocol/openid-connect/userinfo',
   automationEnabled: process.env.SNAPSHOT_AUTOMATION_ENABLED === 'true',
   maxConcurrent: parseInt(process.env.SNAPSHOT_MAX_CONCURRENT, 10) || 3,
   taskTimeoutMinutes:
