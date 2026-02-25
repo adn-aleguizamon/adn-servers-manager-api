@@ -10,6 +10,8 @@ export default registerAs('netcup', () => ({
   oauthDeviceUrl:
     process.env.NETCUP_OAUTH_DEVICE_URL ||
     'https://www.servercontrolpanel.de/oauth/device',
+  oauthClientId: process.env.NETCUP_OAUTH_CLIENT_ID,
+  oauthClientSecret: process.env.NETCUP_OAUTH_CLIENT_SECRET,
   automationEnabled: process.env.SNAPSHOT_AUTOMATION_ENABLED === 'true',
   maxConcurrent: parseInt(process.env.SNAPSHOT_MAX_CONCURRENT, 10) || 3,
   taskTimeoutMinutes:

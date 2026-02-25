@@ -36,6 +36,8 @@ export class NetcupAuthService {
   private readonly logger = new Logger(NetcupAuthService.name);
   private readonly oauthTokenUrl: string;
   private readonly oauthDeviceUrl: string;
+  private readonly oauthClientId: string;
+  private readonly oauthClientSecret: string;
 
   constructor(
     private readonly httpService: HttpService,
@@ -45,6 +47,12 @@ export class NetcupAuthService {
     this.oauthTokenUrl = this.configService.get<string>('netcup.oauthTokenUrl');
     this.oauthDeviceUrl = this.configService.get<string>(
       'netcup.oauthDeviceUrl',
+    );
+    this.oauthClientId = this.configService.get<string>(
+      'netcup.oauthClientId',
+    );
+    this.oauthClientSecret = this.configService.get<string>(
+      'netcup.oauthClientSecret',
     );
   }
 
@@ -72,9 +80,23 @@ export class NetcupAuthService {
     try {
       this.logger.log('Iniciando Device Flow con Netcup');
 
+      if (!this.oauthClientId) {
+        throw new ServiceUnavailableException(
+          'NETCUP_OAUTH_CLIENT_ID no está configurado',
+        );
+      }
+
+      const params = new URLSearchParams();
+      params.append('client_id', this.oauthClientId);
+
       const response = await this.httpService.axiosRef.post<DeviceFlowResponse>(
         this.oauthDeviceUrl,
-        {},
+        params.toString(),
+        {
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+        },
       );
 
       this.logger.log(
@@ -103,16 +125,32 @@ export class NetcupAuthService {
     try {
       this.logger.log('Iniciando polling para completar Device Flow');
 
+      if (!this.oauthClientId) {
+        throw new ServiceUnavailableException(
+          'NETCUP_OAUTH_CLIENT_ID no está configurado',
+        );
+      }
+
       const pollInterval = 5000;
       const maxAttempts = 120;
 
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
+          const params = new URLSearchParams();
+          params.append('grant_type', 'urn:ietf:params:oauth:grant-type:device_code');
+          params.append('device_code', deviceCode);
+          params.append('client_id', this.oauthClientId);
+
+          if (this.oauthClientSecret) {
+            params.append('client_secret', this.oauthClientSecret);
+          }
+
           const response = await this.httpService.axiosRef.post<
             TokenResponse | TokenErrorResponse
-          >(this.oauthTokenUrl, {
-            grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
-            device_code: deviceCode,
+          >(this.oauthTokenUrl, params.toString(), {
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
           });
 
           if ('access_token' in response.data) {
@@ -179,11 +217,28 @@ export class NetcupAuthService {
     try {
       this.logger.log('Renovando token de Netcup');
 
+      if (!this.oauthClientId) {
+        throw new ServiceUnavailableException(
+          'NETCUP_OAUTH_CLIENT_ID no está configurado',
+        );
+      }
+
+      const params = new URLSearchParams();
+      params.append('grant_type', 'refresh_token');
+      params.append('refresh_token', token.refreshToken);
+      params.append('client_id', this.oauthClientId);
+
+      if (this.oauthClientSecret) {
+        params.append('client_secret', this.oauthClientSecret);
+      }
+
       const response = await this.httpService.axiosRef.post<TokenResponse>(
         this.oauthTokenUrl,
+        params.toString(),
         {
-          grant_type: 'refresh_token',
-          refresh_token: token.refreshToken,
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
         },
       );
 
