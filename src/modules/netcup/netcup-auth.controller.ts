@@ -25,6 +25,7 @@ import { AuthenticatedUser } from '../../common/types/authenticated-user.type';
 import {
   DeviceFlowStartResponseDto,
   DeviceFlowCompleteDto,
+  DeviceFlowCompleteResponseDto,
   AuthStatusResponseDto,
 } from './dto';
 
@@ -69,10 +70,11 @@ export class NetcupAuthController {
   @Post('device-flow/complete')
   @Roles('admin')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Completar flujo OAuth Device Flow con Netcup' })
+  @ApiOperation({ summary: 'Verificar estado de autorización OAuth Device Flow con Netcup' })
   @ApiResponse({
     status: 200,
-    description: 'Autenticación completada exitosamente',
+    description: 'Estado de la autorización verificado',
+    type: DeviceFlowCompleteResponseDto,
   })
   @ApiResponse({
     status: 400,
@@ -80,22 +82,24 @@ export class NetcupAuthController {
   })
   @ApiResponse({
     status: 503,
-    description: 'Error al completar el flujo de autenticación',
+    description: 'Error al verificar el estado de autenticación',
   })
   async completeDeviceFlow(
     @Body() dto: DeviceFlowCompleteDto,
     @CurrentUser() user: AuthenticatedUser,
     @Req() req: Request,
-  ): Promise<{ message: string }> {
+  ): Promise<{ status: string; message?: string }> {
     try {
-      await this.netcupAuthService.completeDeviceFlow(
+      const result = await this.netcupAuthService.completeDeviceFlow(
         dto.deviceCode,
         user.email,
       );
 
-      await this.auditLogService.logNetcupAuthConnected(user.email, req.ip);
+      if (result.status === 'success') {
+        await this.auditLogService.logNetcupAuthConnected(user.email, req.ip);
+      }
 
-      return { message: 'Autenticación con Netcup completada exitosamente' };
+      return result;
     } catch (err: unknown) {
       const errorMessage =
         err instanceof Error ? err.message : 'Error desconocido';

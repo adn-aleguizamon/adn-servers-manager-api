@@ -118,84 +118,75 @@ export class NetcupAuthService {
   async completeDeviceFlow(
     deviceCode: string,
     createdBy: string,
-  ): Promise<void> {
+  ): Promise<{ status: string; message?: string }> {
     try {
-      this.logger.log('Iniciando polling para completar Device Flow');
+      this.logger.log('Verificando estado de autorización Device Flow');
 
-      const pollInterval = 5000;
-      const maxAttempts = 120;
+      const params = new URLSearchParams();
+      params.append('grant_type', 'urn:ietf:params:oauth:grant-type:device_code');
+      params.append('device_code', deviceCode);
+      params.append('client_id', this.CLIENT_ID);
 
-      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        try {
-          const params = new URLSearchParams();
-          params.append('grant_type', 'urn:ietf:params:oauth:grant-type:device_code');
-          params.append('device_code', deviceCode);
-          params.append('client_id', this.CLIENT_ID);
+      const response = await this.httpService.axiosRef.post<
+        TokenResponse | TokenErrorResponse
+      >(this.oauthTokenUrl, params.toString(), {
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      });
 
-          const response = await this.httpService.axiosRef.post<
-            TokenResponse | TokenErrorResponse
-          >(this.oauthTokenUrl, params.toString(), {
-            headers: {
-              'Content-Type': 'application/x-www-form-urlencoded',
-            },
-          });
-
-          if ('access_token' in response.data) {
-            await this.saveTokens(response.data, createdBy);
-            this.logger.log('Device Flow completado exitosamente');
-            return;
-          }
-        } catch (error) {
-          const axiosError = error as {
-            response?: { data?: TokenErrorResponse };
-          };
-          const errorData = axiosError?.response?.data;
-
-          if (errorData?.error === 'authorization_pending') {
-            this.logger.debug(
-              `Intento ${attempt}/${maxAttempts}: Usuario aún no ha autorizado`,
-            );
-            await new Promise((resolve) => setTimeout(resolve, pollInterval));
-            continue;
-          }
-
-          if (errorData?.error === 'slow_down') {
-            this.logger.warn('Rate limit alcanzado, aumentando intervalo');
-            await new Promise((resolve) =>
-              setTimeout(resolve, pollInterval + 5000),
-            );
-            continue;
-          }
-
-          if (errorData?.error === 'expired_token') {
-            throw new BadRequestException(
-              'El código de dispositivo ha expirado. Por favor, inicie el flujo nuevamente.',
-            );
-          }
-
-          if (errorData?.error === 'access_denied') {
-            throw new BadRequestException(
-              'El usuario rechazó la autorización.',
-            );
-          }
-
-          throw error;
-        }
+      if ('access_token' in response.data) {
+        await this.saveTokens(response.data, createdBy);
+        this.logger.log('Device Flow completado exitosamente');
+        return {
+          status: 'success',
+          message: 'Autenticación completada exitosamente',
+        };
       }
 
-      throw new BadRequestException(
-        'Timeout esperando autorización del usuario. Por favor, intente nuevamente.',
-      );
+      return {
+        status: 'pending',
+        message: 'Autorización pendiente',
+      };
     } catch (error) {
-      if (
-        error instanceof BadRequestException ||
-        error instanceof ServiceUnavailableException
-      ) {
-        throw error;
+      const axiosError = error as {
+        response?: { data?: TokenErrorResponse };
+      };
+      const errorData = axiosError?.response?.data;
+
+      if (errorData?.error === 'authorization_pending') {
+        this.logger.debug('Usuario aún no ha autorizado');
+        return {
+          status: 'pending',
+          message: 'Esperando autorización del usuario',
+        };
       }
-      this.logger.error('Error al completar Device Flow', error);
+
+      if (errorData?.error === 'slow_down') {
+        this.logger.warn('Rate limit alcanzado');
+        return {
+          status: 'slow_down',
+          message: 'Demasiadas peticiones, espera un momento',
+        };
+      }
+
+      if (errorData?.error === 'expired_token') {
+        this.logger.warn('Código de dispositivo expirado');
+        throw new BadRequestException(
+          'El código de dispositivo ha expirado. Por favor, inicie el flujo nuevamente.',
+        );
+      }
+
+      if (errorData?.error === 'access_denied') {
+        this.logger.warn('Usuario rechazó la autorización');
+        throw new BadRequestException(
+          'El usuario rechazó la autorización.',
+        );
+      }
+
+      this.logger.error('Error al verificar Device Flow', error);
       throw new ServiceUnavailableException(
-        'Error al completar el flujo de autenticación con Netcup',
+        'Error al verificar el estado de autenticación con Netcup',
       );
     }
   }
