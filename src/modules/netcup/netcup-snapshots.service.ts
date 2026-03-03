@@ -42,27 +42,45 @@ export class NetcupSnapshotsService {
       `Ejecutando dryrun para servidor ${serverId}: disk=${diskName}, online=${onlineSnapshot}`,
     );
 
-    const errors = await this.api.post<string[]>(
-      `/servers/${serverId}/snapshots:dryrun`,
-      {
-        diskName,
-        onlineSnapshot,
-      },
-    );
-
-    const result: DryRunResult = { errors };
-
-    if (errors.length === 0) {
-      this.logger.log(
-        `Dryrun exitoso para servidor ${serverId}: snapshot puede crearse`,
+    try {
+      const errors = await this.api.post<string[]>(
+        `/servers/${serverId}/snapshots:dryrun`,
+        {
+          diskName,
+          onlineSnapshot,
+        },
       );
-    } else {
-      this.logger.log(
-        `Dryrun falló para servidor ${serverId}: ${errors.join(', ')}`,
-      );
+
+      const result: DryRunResult = { errors };
+
+      if (errors.length === 0) {
+        this.logger.log(
+          `Dryrun exitoso para servidor ${serverId}: snapshot puede crearse`,
+        );
+      } else {
+        this.logger.log(
+          `Dryrun falló para servidor ${serverId}: ${errors.join(', ')}`,
+        );
+      }
+
+      return result;
+    } catch (error) {
+      const axiosError = error as {
+        response?: { status: number; data?: string[] | { message?: string } };
+      };
+
+      if (axiosError?.response?.status === 400) {
+        const responseData = axiosError.response.data;
+        if (Array.isArray(responseData)) {
+          this.logger.log(
+            `Dryrun retornó errores de validación para servidor ${serverId}: ${responseData.join(', ')}`,
+          );
+          return { errors: responseData };
+        }
+      }
+
+      throw error;
     }
-
-    return result;
   }
 
   async createSnapshot(
