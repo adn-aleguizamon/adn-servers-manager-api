@@ -94,7 +94,7 @@ describe('SnapshotExecutionService', () => {
         completedAt: null,
       });
 
-      netcupSnapshots.dryRun.mockResolvedValue({ canCreate: true, errors: [] });
+      netcupSnapshots.dryRun.mockResolvedValue({ errors: [] });
       netcupServers.getServerState.mockResolvedValue('RUNNING');
       netcupSnapshots.createSnapshot.mockResolvedValue({
         name: 'auto-831117-2026-02-18',
@@ -186,7 +186,6 @@ describe('SnapshotExecutionService', () => {
       });
 
       netcupSnapshots.dryRun.mockResolvedValue({
-        canCreate: false,
         errors: ['Disk not found'],
       });
 
@@ -226,7 +225,7 @@ describe('SnapshotExecutionService', () => {
         completedAt: null,
       });
 
-      netcupSnapshots.dryRun.mockResolvedValue({ canCreate: true, errors: [] });
+      netcupSnapshots.dryRun.mockResolvedValue({ errors: [] });
       netcupServers.getServerState.mockResolvedValue('RUNNING');
       netcupServers.stopServer.mockRejectedValue(new Error('Stop failed'));
 

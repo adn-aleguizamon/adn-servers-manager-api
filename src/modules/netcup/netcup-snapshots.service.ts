@@ -42,21 +42,23 @@ export class NetcupSnapshotsService {
       `Ejecutando dryrun para servidor ${serverId}: disk=${diskName}, online=${onlineSnapshot}`,
     );
 
-    const result = await this.api.post<DryRunResult>(
-      `/servers/${serverId}/snapshots:dry-run`,
+    const errors = await this.api.post<string[]>(
+      `/servers/${serverId}/snapshots:dryrun`,
       {
         diskName,
         onlineSnapshot,
       },
     );
 
-    if (result.canCreate) {
+    const result: DryRunResult = { errors };
+
+    if (errors.length === 0) {
       this.logger.log(
         `Dryrun exitoso para servidor ${serverId}: snapshot puede crearse`,
       );
     } else {
       this.logger.log(
-        `Dryrun falló para servidor ${serverId}: ${result.errors.join(', ')}`,
+        `Dryrun falló para servidor ${serverId}: ${errors.join(', ')}`,
       );
     }
 

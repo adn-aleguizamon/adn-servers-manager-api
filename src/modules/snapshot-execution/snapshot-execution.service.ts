@@ -104,7 +104,7 @@ export class SnapshotExecutionService implements OnModuleInit {
       config.onlineSnapshot,
     );
 
-    if (!dryRun.canCreate) {
+    if (dryRun.errors.length > 0) {
       throw new Error(`Dry-run falló: ${dryRun.errors.join(', ')}`);
     }
 

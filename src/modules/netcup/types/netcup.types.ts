@@ -52,7 +52,6 @@ export interface NetcupTask {
 }
 
 export interface DryRunResult {
-  canCreate: boolean;
   errors: string[];
 }
 
