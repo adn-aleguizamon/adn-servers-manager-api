@@ -43,7 +43,7 @@ export class NetcupSnapshotsService {
     );
 
     const result = await this.api.post<DryRunResult>(
-      `/servers/${serverId}/snapshots:dryrun`,
+      `/servers/${serverId}/snapshots:dry-run`,
       {
         diskName,
         onlineSnapshot,
