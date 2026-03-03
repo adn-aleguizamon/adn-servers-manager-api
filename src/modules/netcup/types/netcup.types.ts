@@ -52,7 +52,7 @@ export interface NetcupTask {
 }
 
 export interface DryRunResult {
-  errors: string[];
+  errors: any[];
 }
 
 export interface CreateSnapshotResult {

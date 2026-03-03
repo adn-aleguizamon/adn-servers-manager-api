@@ -43,7 +43,7 @@ export class NetcupSnapshotsService {
     );
 
     try {
-      const errors = await this.api.post<string[]>(
+      const errors = await this.api.post<any[]>(
         `/servers/${serverId}/snapshots:dryrun`,
         {
           diskName,
@@ -59,21 +59,21 @@ export class NetcupSnapshotsService {
         );
       } else {
         this.logger.log(
-          `Dryrun falló para servidor ${serverId}: ${errors.join(', ')}`,
+          `Dryrun falló para servidor ${serverId}: ${JSON.stringify(errors)}`,
         );
       }
 
       return result;
     } catch (error) {
       const axiosError = error as {
-        response?: { status: number; data?: string[] | { message?: string } };
+        response?: { status: number; data?: any };
       };
 
       if (axiosError?.response?.status === 400) {
         const responseData = axiosError.response.data;
         if (Array.isArray(responseData)) {
           this.logger.log(
-            `Dryrun retornó errores de validación para servidor ${serverId}: ${responseData.join(', ')}`,
+            `Dryrun retornó errores de validación para servidor ${serverId}: ${JSON.stringify(responseData)}`,
           );
           return { errors: responseData };
         }

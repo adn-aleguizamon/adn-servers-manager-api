@@ -105,7 +105,7 @@ export class SnapshotExecutionService implements OnModuleInit {
     );
 
     if (dryRun.errors.length > 0) {
-      throw new Error(`Dry-run falló: ${dryRun.errors.join(', ')}`);
+      throw new Error(`Dry-run falló: ${JSON.stringify(dryRun.errors)}`);
     }
 
     await this.log(executionId, 'info', 'Validación pre-snapshot exitosa', {
