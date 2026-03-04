@@ -63,4 +63,29 @@ export class ExecutionQueryDto extends PaginationDto {
   @IsOptional()
   @IsDateString()
   to?: string;
+
+  @ApiPropertyOptional({
+    description: 'Campo por el cual ordenar los resultados',
+    example: 'startedAt',
+    enum: [
+      'startedAt',
+      'completedAt',
+      'status',
+      'progress',
+      'snapshotName',
+      'netcupServerId',
+    ],
+  })
+  @IsOptional()
+  @IsString()
+  sortBy?: string;
+
+  @ApiPropertyOptional({
+    description: 'Orden de los resultados',
+    example: 'desc',
+    enum: ['asc', 'desc'],
+  })
+  @IsOptional()
+  @IsString()
+  sortOrder?: 'asc' | 'desc';
 }
