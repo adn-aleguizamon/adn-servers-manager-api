@@ -206,6 +206,7 @@ export class SnapshotExecutionService implements OnModuleInit {
 
     let snapshotSize: bigint | null = null;
     try {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
       const snapshot = await this.netcupSnapshots.getSnapshot(
         config.netcupServerId,
         snapshotName,
@@ -419,10 +420,9 @@ export class SnapshotExecutionService implements OnModuleInit {
   private generateSnapshotName(serverId: number): string {
     const timestamp = new Date()
       .toISOString()
-      .replace(/[:.]/g, '-')
-      .replace('T', '-')
-      .slice(0, 19);
-    return `auto-${serverId}-${timestamp}`;
+      .replace(/[-:.TZ]/g, '')
+      .slice(0, 14);
+    return `auto${serverId}${timestamp}`;
   }
 
   private async updateExecution(
@@ -543,9 +543,11 @@ export class SnapshotExecutionService implements OnModuleInit {
     status?: string;
     from?: string;
     to?: string;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
   }) {
     const page = query.page || 1;
-    const limit = query.limit || 20;
+    const limit = Math.min(query.limit || 20, 100);
 
     const where: Prisma.SnapshotExecutionWhereInput = {};
 
@@ -571,6 +573,19 @@ export class SnapshotExecutionService implements OnModuleInit {
       }
     }
 
+    const validSortFields = [
+      'startedAt',
+      'completedAt',
+      'status',
+      'progress',
+      'snapshotName',
+      'netcupServerId',
+    ];
+    const sortBy = validSortFields.includes(query.sortBy || '')
+      ? query.sortBy
+      : 'startedAt';
+    const sortOrder = query.sortOrder === 'asc' ? 'asc' : 'desc';
+
     const [data, total] = await Promise.all([
       this.prisma.snapshotExecution.findMany({
         where,
@@ -595,7 +610,7 @@ export class SnapshotExecutionService implements OnModuleInit {
           },
         },
         orderBy: {
-          startedAt: 'desc',
+          [sortBy]: sortOrder,
         },
         skip: (page - 1) * limit,
         take: limit,

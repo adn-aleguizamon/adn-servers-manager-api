@@ -366,11 +366,12 @@ describe('SnapshotExecutionService', () => {
   });
 
   describe('generateSnapshotName()', () => {
-    it('debe generar nombre con formato correcto auto-{serverId}-{YYYY-MM-DD-HH-MM-SS}', () => {
+    it('debe generar nombre con formato correcto auto{serverId}{YYYYMMDDHHmmss} (solo letras y dígitos)', () => {
       const name = service['generateSnapshotName'](831117);
 
-      expect(name).toMatch(/^auto-831117-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}$/);
-      expect(name).toContain('auto-831117-');
+      expect(name).toMatch(/^auto831117\d{14}$/);
+      expect(name).toContain('auto831117');
+      expect(name.length).toBeLessThanOrEqual(25);
     });
   });
 });
