@@ -6,6 +6,7 @@ import {
   Matches,
   Min,
   Max,
+  ValidateIf,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -40,12 +41,13 @@ export class CreateSnapshotConfigDto {
   timezone?: string = 'America/Caracas';
 
   @ApiPropertyOptional({
-    description: 'Nombre del disco a respaldar',
+    description: 'Nombre del disco a respaldar (no requerido para snapshots online)',
     example: 'vda',
     default: 'vda',
   })
   @IsOptional()
   @IsString()
+  @ValidateIf((o) => !o.onlineSnapshot)
   diskName?: string = 'vda';
 
   @ApiPropertyOptional({

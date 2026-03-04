@@ -94,14 +94,21 @@ export class NetcupSnapshotsService {
       `Creando snapshot '${name}' para servidor ${serverId}: disk=${diskName}, online=${onlineSnapshot}`,
     );
 
+    // Para snapshots online, Netcup requiere que NO se seleccione ningún disco
+    const payload: any = {
+      name,
+      description,
+      onlineSnapshot,
+    };
+
+    // Solo incluir diskName si NO es un snapshot online
+    if (!onlineSnapshot && diskName) {
+      payload.diskName = diskName;
+    }
+
     const task = await this.api.post<NetcupTask>(
       `/servers/${serverId}/snapshots`,
-      {
-        name,
-        description,
-        diskName,
-        onlineSnapshot,
-      },
+      payload,
     );
 
     this.logger.log(
