@@ -21,7 +21,7 @@ model SnapshotConfig {
   timezone          String    @default("America/Caracas") @db.VarChar(50)
 
   // Configuración del snapshot
-  diskName          String    @default("vda") @map("disk_name") @db.VarChar(50)
+  diskName          String?   @map("disk_name") @db.VarChar(50)
   onlineSnapshot    Boolean   @default(false) @map("online_snapshot")
   shutdownBefore    Boolean   @default(true) @map("shutdown_before")
   startupAfter      Boolean   @default(true) @map("startup_after")
