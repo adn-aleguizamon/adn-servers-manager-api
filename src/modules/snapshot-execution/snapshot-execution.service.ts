@@ -142,6 +142,13 @@ export class SnapshotExecutionService implements OnModuleInit {
           where: { id: executionId },
           data: { serverWasShutdown: true },
         });
+
+        await this.log(
+          executionId,
+          'debug',
+          'Esperando 5s para que Netcup complete operaciones internas',
+        );
+        await new Promise((resolve) => setTimeout(resolve, 5000));
       }
     }
 
