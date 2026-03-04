@@ -58,6 +58,25 @@ export class NetcupApiService {
     return response.data;
   }
 
+  async patch<T>(path: string, data?: any): Promise<T> {
+    await this.enforceRateLimit();
+    const token = await this.netcupAuthService.getValidToken();
+
+    this.logger.debug(`PATCH ${this.baseUrl}${path}`);
+
+    const response = await this.withRetry<AxiosResponse<T>>(() =>
+      this.httpService.axiosRef.patch<T>(`${this.baseUrl}${path}`, data, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/merge-patch+json',
+        },
+      }),
+    );
+
+    this.logger.debug(`PATCH ${this.baseUrl}${path} - Success`);
+    return response.data;
+  }
+
   async delete<T>(path: string): Promise<T> {
     await this.enforceRateLimit();
     const token = await this.netcupAuthService.getValidToken();

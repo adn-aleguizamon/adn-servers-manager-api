@@ -73,14 +73,18 @@ export class NetcupServersService {
 
   async stopServer(serverId: number): Promise<NetcupTask> {
     this.logger.log(`Apagando servidor ${serverId}`);
-    const task = await this.api.post<NetcupTask>(`/servers/${serverId}/stop`);
+    const task = await this.api.patch<NetcupTask>(`/servers/${serverId}`, {
+      state: 'OFF',
+    });
     this.logger.log(`Servidor ${serverId} apagándose. Task UUID: ${task.uuid}`);
     return task;
   }
 
   async startServer(serverId: number): Promise<NetcupTask> {
     this.logger.log(`Encendiendo servidor ${serverId}`);
-    const task = await this.api.post<NetcupTask>(`/servers/${serverId}/start`);
+    const task = await this.api.patch<NetcupTask>(`/servers/${serverId}`, {
+      state: 'ON',
+    });
     this.logger.log(
       `Servidor ${serverId} encendiéndose. Task UUID: ${task.uuid}`,
     );
