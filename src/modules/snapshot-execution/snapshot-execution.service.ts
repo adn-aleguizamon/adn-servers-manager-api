@@ -417,8 +417,12 @@ export class SnapshotExecutionService implements OnModuleInit {
   }
 
   private generateSnapshotName(serverId: number): string {
-    const date = new Date().toISOString().split('T')[0];
-    return `auto-${serverId}-${date}`;
+    const timestamp = new Date()
+      .toISOString()
+      .replace(/[:.]/g, '-')
+      .replace('T', '-')
+      .slice(0, 19);
+    return `auto-${serverId}-${timestamp}`;
   }
 
   private async updateExecution(

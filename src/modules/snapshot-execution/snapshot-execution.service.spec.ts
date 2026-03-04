@@ -97,9 +97,13 @@ describe('SnapshotExecutionService', () => {
       netcupSnapshots.dryRun.mockResolvedValue({ errors: [] });
       netcupServers.getServerState.mockResolvedValue('RUNNING');
       netcupSnapshots.createSnapshot.mockResolvedValue({
-        name: 'auto-831117-2026-02-18',
-        state: 'creating',
-        task: { uuid: 'task-123', state: 'pending' },
+        id: 1,
+        uuid: 'task-123',
+        serverId: 831117,
+        name: 'Server snapshot creation',
+        state: 'pending',
+        progress: 0,
+        startedAt: new Date().toISOString(),
       });
       netcupSnapshots.listSnapshots.mockResolvedValue([]);
       netcupSnapshots.getSnapshot.mockResolvedValue({
@@ -362,10 +366,10 @@ describe('SnapshotExecutionService', () => {
   });
 
   describe('generateSnapshotName()', () => {
-    it('debe generar nombre con formato correcto auto-{serverId}-{YYYY-MM-DD}', () => {
+    it('debe generar nombre con formato correcto auto-{serverId}-{YYYY-MM-DD-HH-MM-SS}', () => {
       const name = service['generateSnapshotName'](831117);
 
-      expect(name).toMatch(/^auto-831117-\d{4}-\d{2}-\d{2}$/);
+      expect(name).toMatch(/^auto-831117-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}$/);
       expect(name).toContain('auto-831117-');
     });
   });
