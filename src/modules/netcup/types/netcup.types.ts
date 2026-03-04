@@ -54,12 +54,3 @@ export interface NetcupTask {
 export interface DryRunResult {
   errors: any[];
 }
-
-export interface CreateSnapshotResult {
-  name: string;
-  state: string;
-  task: {
-    uuid: string;
-    state: string;
-  };
-}

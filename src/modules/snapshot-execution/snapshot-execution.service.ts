@@ -148,7 +148,7 @@ export class SnapshotExecutionService implements OnModuleInit {
     await this.updateExecution(executionId, 'CREATING_SNAPSHOT', 30);
 
     const description = `Snapshot automático ${new Date().toISOString()}`;
-    const result = await this.netcupSnapshots.createSnapshot(
+    const task = await this.netcupSnapshots.createSnapshot(
       config.netcupServerId,
       snapshotName,
       description,
@@ -156,7 +156,7 @@ export class SnapshotExecutionService implements OnModuleInit {
       config.onlineSnapshot,
     );
 
-    const taskUuid = result.task.uuid;
+    const taskUuid = task.uuid;
     await this.prisma.snapshotExecution.update({
       where: { id: executionId },
       data: { netcupTaskUuid: taskUuid },

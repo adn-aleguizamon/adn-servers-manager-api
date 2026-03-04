@@ -3,7 +3,7 @@ import { NetcupApiService } from './netcup-api.service';
 import {
   NetcupSnapshot,
   DryRunResult,
-  CreateSnapshotResult,
+  NetcupTask,
 } from './types/netcup.types';
 
 @Injectable()
@@ -89,12 +89,12 @@ export class NetcupSnapshotsService {
     description: string,
     diskName: string,
     onlineSnapshot: boolean,
-  ): Promise<CreateSnapshotResult> {
+  ): Promise<NetcupTask> {
     this.logger.log(
       `Creando snapshot '${name}' para servidor ${serverId}: disk=${diskName}, online=${onlineSnapshot}`,
     );
 
-    const result = await this.api.post<CreateSnapshotResult>(
+    const task = await this.api.post<NetcupTask>(
       `/servers/${serverId}/snapshots`,
       {
         name,
@@ -105,10 +105,10 @@ export class NetcupSnapshotsService {
     );
 
     this.logger.log(
-      `Snapshot '${name}' creado para servidor ${serverId}. Task UUID: ${result.task.uuid}, Estado: ${result.state}`,
+      `Snapshot '${name}' iniciado para servidor ${serverId}. Task UUID: ${task.uuid}, Estado: ${task.state}`,
     );
 
-    return result;
+    return task;
   }
 
   async deleteSnapshot(serverId: number, name: string): Promise<void> {
