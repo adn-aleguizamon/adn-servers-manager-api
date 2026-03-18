@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
@@ -9,6 +9,7 @@ export class PrismaService
   implements OnModuleInit, OnModuleDestroy
 {
   private pool: Pool;
+  private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
     // Extraer el schema de la URL si existe
@@ -17,16 +18,28 @@ export class PrismaService
     
     const pool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      // Configurar el search_path para usar el schema correcto
-      options: `-c search_path=${schema}`,
     });
+    
+    // Hook para establecer el search_path en cada conexión nueva del pool
+    const logger = new Logger(PrismaService.name);
+    pool.on('connect', async (client) => {
+      try {
+        await client.query(`SET search_path TO "${schema}", public`);
+        logger.debug(`Search path establecido a "${schema}" en nueva conexión`);
+      } catch (error) {
+        logger.error(`Error estableciendo search_path: ${error.message}`);
+      }
+    });
+    
     const adapter = new PrismaPg(pool);
     super({ adapter });
     this.pool = pool;
+    this.logger.log(`Configurando Prisma para usar schema: ${schema}`);
   }
 
   async onModuleInit() {
     await this.$connect();
+    this.logger.log('Prisma conectado exitosamente');
   }
 
   async onModuleDestroy() {
