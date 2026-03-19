@@ -16,8 +16,13 @@ export class PrismaService
     const url = new URL(process.env.DATABASE_URL);
     const schema = url.searchParams.get('schema') || 'public';
     
+    // Limpiar la URL para pg Pool (remover parámetros no estándar como 'schema')
+    const cleanUrl = new URL(process.env.DATABASE_URL);
+    cleanUrl.searchParams.delete('schema');
+    const connectionString = cleanUrl.toString();
+    
     const pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString,
     });
     
     // Hook para establecer el search_path en cada conexión nueva del pool
