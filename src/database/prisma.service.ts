@@ -36,7 +36,11 @@ export class PrismaService
       }
     });
     
-    const adapter = new PrismaPg(pool);
+    // Configurar el adaptador con el schema explícito
+    const adapter = new PrismaPg(pool, {
+      schema,
+    });
+    
     super({ adapter });
     this.pool = pool;
     this.logger.log(`Configurando Prisma para usar schema: ${schema}`);
