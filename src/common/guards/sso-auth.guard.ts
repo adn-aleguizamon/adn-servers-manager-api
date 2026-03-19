@@ -3,11 +3,13 @@ import {
   ExecutionContext,
   Injectable,
   UnauthorizedException,
+  Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
 import { AuthenticatedUser } from '../types/authenticated-user.type';
+import { DevAuthGuard } from './dev-auth.guard';
 
 interface SsoJwtPayload {
   sub: string;
@@ -23,12 +25,24 @@ interface SsoJwtPayload {
 
 @Injectable()
 export class SsoAuthGuard implements CanActivate {
+  private readonly logger = new Logger(SsoAuthGuard.name);
+  private readonly devAuthGuard: DevAuthGuard;
+
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
-  ) {}
+  ) {
+    this.devAuthGuard = new DevAuthGuard(configService);
+  }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    const enableDevMode = this.configService.get<string>('dev.enableDevMode') === 'true';
+    
+    if (enableDevMode) {
+      this.logger.warn('🔓 DEV MODE ENABLED - Using mock authentication');
+      return this.devAuthGuard.canActivate(context);
+    }
+
     const request = context.switchToHttp().getRequest<Request>();
 
     const token = this.extractToken(request);

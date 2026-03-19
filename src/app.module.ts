@@ -7,6 +7,7 @@ import appConfig from './config/app.config';
 import databaseConfig from './config/database.config';
 import netcupConfig from './config/netcup.config';
 import ssoConfig from './config/sso.config';
+import devConfig from './config/dev.config';
 import { PrismaModule } from './database/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { NetcupModule } from './modules/netcup/netcup.module';
@@ -20,7 +21,7 @@ import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, databaseConfig, netcupConfig, ssoConfig],
+      load: [appConfig, databaseConfig, netcupConfig, ssoConfig, devConfig],
     }),
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([
