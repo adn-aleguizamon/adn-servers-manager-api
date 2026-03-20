@@ -1,0 +1,205 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../../../database/prisma.service';
+import { AgentClientService } from './agent-client.service';
+import { MariadbTemplatesService } from '../../mariadb-templates/mariadb-templates.service';
+
+export interface SyncResult {
+  total: number;
+  created: number;
+  updated: number;
+  skipped: number;
+  errors: string[];
+}
+
+@Injectable()
+export class ContainerSyncService {
+  private readonly logger = new Logger(ContainerSyncService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    private agentClient: AgentClientService,
+    private templatesService: MariadbTemplatesService,
+  ) {}
+
+  async syncContainersFromServer(serverId: string): Promise<SyncResult> {
+    const result: SyncResult = {
+      total: 0,
+      created: 0,
+      updated: 0,
+      skipped: 0,
+      errors: [],
+    };
+
+    try {
+      // Obtener lista de contenedores desde el agente
+      const remoteContainers = await this.agentClient.listContainers(serverId);
+      
+      // Filtrar solo contenedores MariaDB
+      const mariadbContainers = remoteContainers.filter(c => 
+        c.image?.includes('mariadb') || c.name?.startsWith('mariadb-')
+      );
+
+      result.total = mariadbContainers.length;
+
+      // Procesar cada contenedor
+      for (const container of mariadbContainers) {
+        try {
+          await this.processContainer(serverId, container, result);
+        } catch (error: any) {
+          this.logger.error(`Error processing container ${container.name}:`, error);
+          result.errors.push(`${container.name}: ${error.message}`);
+          result.skipped++;
+        }
+      }
+
+      return result;
+    } catch (error: any) {
+      this.logger.error('Error syncing containers:', error);
+      throw error;
+    }
+  }
+
+  private async processContainer(serverId: string, container: any, result: SyncResult) {
+    // Extraer información del contenedor
+    const slug = this.extractSlugFromName(container.name);
+    const port = this.extractPort(container);
+    
+    if (!slug || !port) {
+      throw new Error('Could not extract slug or port from container');
+    }
+
+    // Obtener configuración my.cnf del contenedor
+    let mycnfContent = '';
+    let innodbMemory = '2G';
+    
+    try {
+      const config = await this.agentClient.getContainerConfig(serverId, slug);
+      mycnfContent = config.mycnfContent || '';
+      innodbMemory = config.innodbBufferPoolSize || '2G';
+    } catch (error) {
+      this.logger.warn(`Could not get config for ${slug}, using defaults`);
+    }
+
+    // Buscar o crear plantilla
+    const templateId = await this.getOrCreateTemplate(mycnfContent, innodbMemory);
+
+    // Extraer nombre del cliente del slug
+    const clientName = this.extractClientNameFromSlug(slug);
+
+    // Calcular memoria del contenedor
+    const containerMemory = this.extractContainerMemory(container);
+
+    // Buscar si ya existe en BD
+    const existing = await this.prisma.mariaDBContainer.findUnique({
+      where: { 
+        serverId_slug: { serverId, slug } 
+      }
+    });
+
+    if (existing) {
+      // Actualizar si hay cambios
+      await this.prisma.mariaDBContainer.update({
+        where: { id: existing.id },
+        data: {
+          port,
+          innodbBufferPoolSize: innodbMemory,
+          memoryLimit: containerMemory,
+          status: this.mapContainerState(container.state),
+          containerName: container.name,
+        },
+      });
+      result.updated++;
+    } else {
+      // Crear nuevo registro
+      await this.prisma.mariaDBContainer.create({
+        data: {
+          serverId,
+          clientName,
+          slug,
+          port,
+          containerName: container.name,
+          volumeName: this.extractVolumeName(container),
+          networkName: this.extractNetworkName(container),
+          innodbBufferPoolSize: innodbMemory,
+          memoryLimit: containerMemory,
+          templateId,
+          mysqlRootPassword: 'synced', // Password no se puede recuperar
+          status: this.mapContainerState(container.state),
+        },
+      });
+      result.created++;
+    }
+  }
+
+  private async getOrCreateTemplate(mycnfContent: string, innodbMemory: string): Promise<string> {
+    // Intentar encontrar plantilla existente con el mismo contenido
+    const existing = await this.prisma.mariaDBConfigTemplate.findFirst({
+      where: { 
+        configContent: mycnfContent,
+      },
+    });
+
+    if (existing) {
+      return existing.id;
+    }
+
+    // Crear nueva plantilla
+    const template = await this.prisma.mariaDBConfigTemplate.create({
+      data: {
+        name: `Synced Template ${new Date().toISOString()}`,
+        description: 'Auto-created from container sync',
+        configContent: mycnfContent || '# Empty config',
+        innodbBufferPoolSize: innodbMemory,
+        isDefault: false,
+        createdBy: 'system',
+      },
+    });
+
+    return template.id;
+  }
+
+  private extractSlugFromName(containerName: string): string {
+    // Asume formato: mariadb-{slug}
+    return containerName.replace(/^mariadb-/, '');
+  }
+
+  private extractPort(container: any): number | null {
+    if (container.ports && container.ports.length > 0) {
+      return container.ports[0];
+    }
+    return null;
+  }
+
+  private extractClientNameFromSlug(slug: string): string {
+    // Asume formato: {puerto}-{nombre-cliente}
+    const parts = slug.split('-');
+    return parts.slice(1).join('-') || slug;
+  }
+
+  private extractContainerMemory(container: any): string {
+    // Intentar extraer de labels o usar default
+    return container.labels?.['mem_limit'] || '2.6g';
+  }
+
+  private extractVolumeName(container: any): string {
+    if (container.mounts && container.mounts.length > 0) {
+      return container.mounts[0].Name || `mariadb_${container.name}_data`;
+    }
+    return `mariadb_${container.name}_data`;
+  }
+
+  private extractNetworkName(container: any): string {
+    return `mariadb_${container.name}_network`;
+  }
+
+  private mapContainerState(state: string): string {
+    const stateMap: Record<string, string> = {
+      'running': 'running',
+      'exited': 'stopped',
+      'created': 'created',
+      'paused': 'paused',
+      'restarting': 'restarting',
+    };
+    return stateMap[state?.toLowerCase()] || 'unknown';
+  }
+}

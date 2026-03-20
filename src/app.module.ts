@@ -16,6 +16,10 @@ import { SnapshotExecutionModule } from './modules/snapshot-execution/snapshot-e
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 import { HealthModule } from './modules/health/health.module';
 import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor';
+import { ServersModule } from './modules/servers/servers.module';
+import { MariadbTemplatesModule } from './modules/mariadb-templates/mariadb-templates.module';
+import { ContainerCreationModule } from './modules/container-creation/container-creation.module';
+import { BullModule } from '@nestjs/bull';
 
 @Module({
   imports: [
@@ -30,6 +34,12 @@ import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor
         limit: parseInt(process.env.THROTTLE_LIMIT) || 100,
       },
     ]),
+    BullModule.forRoot({
+      redis: {
+        host: process.env.REDIS_HOST || 'localhost',
+        port: parseInt(process.env.REDIS_PORT) || 6379,
+      },
+    }),
     PrismaModule,
     AuthModule,
     NetcupModule,
@@ -37,6 +47,9 @@ import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor
     SnapshotExecutionModule,
     AuditLogModule,
     HealthModule,
+    ServersModule,
+    MariadbTemplatesModule,
+    ContainerCreationModule,
   ],
   providers: [
     {

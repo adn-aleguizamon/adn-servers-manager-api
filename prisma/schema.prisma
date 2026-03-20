@@ -199,3 +199,166 @@ model NetcupOAuthToken {
   @@map("netcup_oauth_tokens")
   @@index([isActive], map: "idx_netcup_tokens_active")
 }
+
+// ========================================
+// Servidores (Genérico para múltiples workflows)
+// ========================================
+// Tabla genérica para gestionar servidores de diferentes tipos
+// (Linux, Windows, Docker, etc.) para reutilización en futuros workflows
+model Server {
+  id                String    @id @default(uuid()) @db.Uuid
+  name              String    @db.VarChar(255)
+  description       String?   @db.Text
+  type              String    @db.VarChar(50)  // 'linux', 'windows', 'docker', etc.
+  ipAddress         String    @map("ip_address") @db.VarChar(45)
+  
+  // Campos opcionales para diferentes tipos de servidores
+  agentPort         Int?      @map("agent_port")
+  agentApiKey       String?   @map("agent_api_key") @db.VarChar(255)
+  sshPort           Int?      @map("ssh_port")
+  sshUser           String?   @map("ssh_user") @db.VarChar(100)
+  
+  // Campos específicos para Docker (opcionales)
+  dockerDataPath    String?   @map("docker_data_path") @db.VarChar(500)
+  templatePath      String?   @map("template_path") @db.VarChar(500)
+  
+  // Metadata flexible para extensibilidad
+  metadata          Json?     @db.JsonB
+  
+  // Estado general
+  status            String    @default("active") @db.VarChar(50)
+  lastPingAt        DateTime? @map("last_ping_at") @db.Timestamptz(6)
+  enabled           Boolean   @default(true)
+  
+  // Auditoría
+  createdBy         String    @map("created_by") @db.VarChar(255)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  
+  // Relaciones
+  containers        MariaDBContainer[]
+  jobs              ContainerCreationJob[]
+  
+  @@map("servers")
+  @@index([type, status, enabled])
+  @@index([ipAddress])
+}
+
+// ========================================
+// Plantillas de Configuración MariaDB
+// ========================================
+// Almacena plantillas de archivos my.cnf para contenedores MariaDB
+model MariaDBConfigTemplate {
+  id                    String    @id @default(uuid()) @db.Uuid
+  name                  String    @db.VarChar(255)
+  description           String?   @db.Text
+  configContent         String    @map("config_content") @db.Text
+  innodbBufferPoolSize  String    @map("innodb_buffer_pool_size") @db.VarChar(50)
+  isDefault             Boolean   @default(false) @map("is_default")
+  createdBy             String    @map("created_by") @db.VarChar(255)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  
+  containers            MariaDBContainer[]
+  
+  @@map("mariadb_config_templates")
+  @@index([isDefault])
+}
+
+// ========================================
+// Contenedores MariaDB
+// ========================================
+// Registro de contenedores MariaDB creados o sincronizados
+model MariaDBContainer {
+  id                    String    @id @default(uuid()) @db.Uuid
+  serverId              String    @map("server_id") @db.Uuid
+  jobId                 String?   @map("job_id") @db.Uuid
+  templateId            String    @map("template_id") @db.Uuid
+  
+  clientName            String    @map("client_name") @db.VarChar(255)
+  slug                  String    @db.VarChar(255)
+  port                  Int
+  
+  containerName         String    @map("container_name") @db.VarChar(255)
+  volumeName            String    @map("volume_name") @db.VarChar(255)
+  networkName           String    @map("network_name") @db.VarChar(255)
+  
+  innodbBufferPoolSize  String    @map("innodb_buffer_pool_size") @db.VarChar(50)
+  memoryLimit           String    @map("memory_limit") @db.VarChar(50)
+  
+  mysqlRootPassword     String    @map("mysql_root_password") @db.VarChar(255)
+  mysqlDatabase         String    @default("sistemasadn") @map("mysql_database") @db.VarChar(255)
+  mysqlUser             String    @default("sistemas") @map("mysql_user") @db.VarChar(255)
+  mysqlPassword         String    @default("adn") @map("mysql_password") @db.VarChar(255)
+  
+  status                String    @default("pending") @db.VarChar(50)
+  errorMessage          String?   @map("error_message") @db.Text
+  
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  
+  server                Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  job                   ContainerCreationJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  template              MariaDBConfigTemplate @relation(fields: [templateId], references: [id])
+  
+  @@map("mariadb_containers")
+  @@unique([serverId, port])
+  @@unique([serverId, slug])
+  @@index([serverId, status])
+  @@index([jobId])
+}
+
+// ========================================
+// Jobs de Creación de Contenedores
+// ========================================
+// Registro de trabajos de creación de contenedores en lote
+model ContainerCreationJob {
+  id                String    @id @default(uuid()) @db.Uuid
+  serverId          String    @map("server_id") @db.Uuid
+  
+  totalContainers   Int       @default(0) @map("total_containers")
+  createdCount      Int       @default(0) @map("created_count")
+  failedCount       Int       @default(0) @map("failed_count")
+  skippedCount      Int       @default(0) @map("skipped_count")
+  
+  status            String    @default("pending") @db.VarChar(50)
+  progress          Int       @default(0)
+  
+  notifyEmail       String?   @map("notify_email") @db.VarChar(255)
+  emailSent         Boolean   @default(false) @map("email_sent")
+  
+  startedAt         DateTime? @map("started_at") @db.Timestamptz(6)
+  completedAt       DateTime? @map("completed_at") @db.Timestamptz(6)
+  
+  createdBy         String    @map("created_by") @db.VarChar(255)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  
+  server            Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  containers        MariaDBContainer[]
+  logs              ContainerCreationLog[]
+  
+  @@map("container_creation_jobs")
+  @@index([serverId, status])
+  @@index([createdAt(sort: Desc)])
+}
+
+// ========================================
+// Logs de Creación de Contenedores
+// ========================================
+// Registro detallado de logs de cada job de creación
+model ContainerCreationLog {
+  id              String    @id @default(uuid()) @db.Uuid
+  jobId           String    @map("job_id") @db.Uuid
+  containerId     String?   @map("container_id") @db.Uuid
+  
+  level           String    @default("info") @db.VarChar(20)
+  message         String    @db.Text
+  metadata        Json?     @db.JsonB
+  
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  
+  job             ContainerCreationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  
+  @@map("container_creation_logs")
+  @@index([jobId, createdAt])
+}
