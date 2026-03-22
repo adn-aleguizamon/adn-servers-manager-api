@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Delete, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Delete, Query, Patch } from '@nestjs/common';
 import { ContainerCreationService } from './container-creation.service';
 import { ContainerSyncService } from './services/container-sync.service';
 import { CreateBatchDto } from './dto/create-batch.dto';
@@ -36,12 +36,51 @@ export class ContainerCreationController {
   }
 
   @Get('containers')
-  findAllContainers(@Query('serverId') serverId?: string) {
-    return this.containerCreationService.findAllContainers(serverId);
+  findAllContainers(
+    @Query('serverId') serverId?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('sortOrder') sortOrder?: 'asc' | 'desc',
+  ) {
+    const pageNum = page ? parseInt(page, 10) : 1;
+    const limitNum = limit ? parseInt(limit, 10) : 10;
+    return this.containerCreationService.findAllContainers(
+      serverId,
+      pageNum,
+      limitNum,
+      sortBy,
+      sortOrder,
+    );
+  }
+
+  @Post('containers/:id/ping')
+  pingContainer(@Param('id') id: string) {
+    return this.containerCreationService.pingContainer(id);
+  }
+
+  @Post('containers/:id/health-check')
+  healthCheckContainer(@Param('id') id: string) {
+    return this.containerCreationService.healthCheckContainer(id);
+  }
+
+  @Post('containers/:id/update-config')
+  updateContainerConfig(@Param('id') id: string) {
+    return this.containerCreationService.updateContainerConfig(id);
   }
 
   @Post('sync/:serverId')
   syncContainers(@Param('serverId') serverId: string) {
     return this.containerSyncService.syncContainersFromServer(serverId);
+  }
+
+  @Post('scan/:serverId')
+  scanContainers(@Param('serverId') serverId: string) {
+    return this.containerSyncService.scanContainersFromServer(serverId);
+  }
+
+  @Post('import-containers')
+  importContainers(@Body() data: { serverId: string; containerIds: string[] }) {
+    return this.containerSyncService.importContainers(data.serverId, data.containerIds);
   }
 }

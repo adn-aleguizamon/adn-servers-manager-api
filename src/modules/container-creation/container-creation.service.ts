@@ -3,12 +3,14 @@ import { PrismaService } from '../../database/prisma.service';
 import { CreateBatchDto } from './dto/create-batch.dto';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
+import { AgentClientService } from './services/agent-client.service';
 
 @Injectable()
 export class ContainerCreationService {
   constructor(
     private prisma: PrismaService,
     @InjectQueue('container-creation') private queue: Queue,
+    private agentClient: AgentClientService,
   ) {}
 
   async createBatch(createBatchDto: CreateBatchDto) {
@@ -74,17 +76,114 @@ export class ContainerCreationService {
     });
   }
 
-  async findAllContainers(serverId?: string) {
+  async findAllContainers(
+    serverId?: string,
+    page: number = 1,
+    limit: number = 10,
+    sortBy: string = 'createdAt',
+    sortOrder: 'asc' | 'desc' = 'desc',
+  ) {
     const where = serverId ? { serverId } : {};
-    return this.prisma.mariaDBContainer.findMany({
-      where,
-      include: {
-        server: true,
-        template: true,
-        job: true,
+    const skip = (page - 1) * limit;
+
+    const [containers, total] = await Promise.all([
+      this.prisma.mariaDBContainer.findMany({
+        where,
+        include: {
+          server: true,
+          template: true,
+          job: true,
+        },
+        orderBy: { [sortBy]: sortOrder },
+        skip,
+        take: limit,
+      }),
+      this.prisma.mariaDBContainer.count({ where }),
+    ]);
+
+    return {
+      data: containers,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
       },
-      orderBy: { createdAt: 'desc' },
+    };
+  }
+
+  async pingContainer(id: string) {
+    const container = await this.prisma.mariaDBContainer.findUnique({
+      where: { id },
+      include: { server: true },
     });
+
+    if (!container) {
+      throw new NotFoundException(`Container with ID ${id} not found`);
+    }
+
+    try {
+      const result = await this.agentClient.pingContainer(
+        container.server,
+        container.slug,
+      );
+      return result;
+    } catch (error) {
+      throw new Error(`Failed to ping container: ${error.message}`);
+    }
+  }
+
+  async healthCheckContainer(id: string) {
+    const container = await this.prisma.mariaDBContainer.findUnique({
+      where: { id },
+      include: { server: true },
+    });
+
+    if (!container) {
+      throw new NotFoundException(`Container with ID ${id} not found`);
+    }
+
+    try {
+      const result = await this.agentClient.healthCheckContainer(
+        container.server,
+        container.slug,
+      );
+      return result;
+    } catch (error) {
+      throw new Error(`Failed to health check container: ${error.message}`);
+    }
+  }
+
+  async updateContainerConfig(id: string) {
+    const container = await this.prisma.mariaDBContainer.findUnique({
+      where: { id },
+      include: { server: true, template: true },
+    });
+
+    if (!container) {
+      throw new NotFoundException(`Container with ID ${id} not found`);
+    }
+
+    try {
+      // Obtener configuración actual del agente
+      const config = await this.agentClient.getContainerConfig(
+        container.server,
+        container.slug,
+      );
+
+      // Actualizar template en BD
+      await this.prisma.mariaDBConfigTemplate.update({
+        where: { id: container.templateId },
+        data: {
+          mycnfContent: config.mycnfContent,
+          innodbBufferPoolSize: config.innodbBufferPoolSize,
+        },
+      });
+
+      return { success: true, message: 'Configuration updated successfully' };
+    } catch (error) {
+      throw new Error(`Failed to update container config: ${error.message}`);
+    }
   }
 
   async cancelJob(id: string) {
