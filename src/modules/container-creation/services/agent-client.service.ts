@@ -94,15 +94,7 @@ export class AgentClientService {
     }
   }
 
-  async getContainerConfig(serverId: string, slug: string): Promise<any> {
-    const server = await this.prisma.server.findUnique({
-      where: { id: serverId },
-    });
-
-    if (!server) {
-      throw new BadRequestException('Server not found');
-    }
-
+  async getContainerConfig(server: any, slug: string): Promise<any> {
     if (!server.agentPort || !server.agentApiKey) {
       throw new BadRequestException('Server does not have agent configuration');
     }
@@ -121,6 +113,52 @@ export class AgentClientService {
     } catch (error: any) {
       throw new BadRequestException(
         `Failed to get container config: ${error.response?.data?.message || error.message}`
+      );
+    }
+  }
+
+  async pingContainer(server: any, slug: string): Promise<any> {
+    if (!server.agentPort || !server.agentApiKey) {
+      throw new BadRequestException('Server does not have agent configuration');
+    }
+
+    const url = `http://${server.ipAddress}:${server.agentPort}/api/containers/${slug}/ping`;
+
+    try {
+      const response = await axios.post(url, {}, {
+        headers: {
+          Authorization: `Bearer ${server.agentApiKey}`,
+        },
+        timeout: 10000,
+      });
+
+      return response.data;
+    } catch (error: any) {
+      throw new BadRequestException(
+        `Failed to ping container: ${error.response?.data?.message || error.message}`
+      );
+    }
+  }
+
+  async healthCheckContainer(server: any, slug: string): Promise<any> {
+    if (!server.agentPort || !server.agentApiKey) {
+      throw new BadRequestException('Server does not have agent configuration');
+    }
+
+    const url = `http://${server.ipAddress}:${server.agentPort}/api/containers/${slug}/health`;
+
+    try {
+      const response = await axios.get(url, {
+        headers: {
+          Authorization: `Bearer ${server.agentApiKey}`,
+        },
+        timeout: 10000,
+      });
+
+      return response.data;
+    } catch (error: any) {
+      throw new BadRequestException(
+        `Failed to health check container: ${error.response?.data?.message || error.message}`
       );
     }
   }

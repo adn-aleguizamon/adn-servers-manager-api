@@ -202,4 +202,81 @@ export class ContainerSyncService {
     };
     return stateMap[state?.toLowerCase()] || 'unknown';
   }
+
+  async scanContainersFromServer(serverId: string): Promise<any[]> {
+    try {
+      // Obtener lista de contenedores desde el agente
+      const remoteContainers = await this.agentClient.listContainers(serverId);
+      
+      // Filtrar solo contenedores MariaDB
+      const mariadbContainers = remoteContainers.filter(c => 
+        c.image?.includes('mariadb') || c.name?.startsWith('mariadb-')
+      );
+
+      // Verificar cuáles ya existen en BD
+      const containersWithStatus = await Promise.all(
+        mariadbContainers.map(async (container) => {
+          const slug = this.extractSlugFromName(container.name);
+          const existing = await this.prisma.mariaDBContainer.findUnique({
+            where: { 
+              serverId_slug: { serverId, slug } 
+            }
+          });
+
+          return {
+            ...container,
+            slug,
+            port: this.extractPort(container),
+            exists: !!existing,
+            existingId: existing?.id,
+          };
+        })
+      );
+
+      return containersWithStatus;
+    } catch (error: any) {
+      this.logger.error('Error scanning containers:', error);
+      throw error;
+    }
+  }
+
+  async importContainers(serverId: string, containerIds: string[]): Promise<any> {
+    const result: SyncResult = {
+      total: containerIds.length,
+      created: 0,
+      updated: 0,
+      skipped: 0,
+      errors: [],
+    };
+
+    try {
+      // Obtener lista completa de contenedores
+      const remoteContainers = await this.agentClient.listContainers(serverId);
+      
+      // Filtrar solo los seleccionados
+      const selectedContainers = remoteContainers.filter(c => 
+        containerIds.includes(c.id)
+      );
+
+      // Procesar cada contenedor
+      for (const container of selectedContainers) {
+        try {
+          await this.processContainer(serverId, container, result);
+        } catch (error: any) {
+          this.logger.error(`Error importing container ${container.name}:`, error);
+          result.errors.push(`${container.name}: ${error.message}`);
+          result.skipped++;
+        }
+      }
+
+      return {
+        success: true,
+        message: `Imported ${result.created} containers, updated ${result.updated}, skipped ${result.skipped}`,
+        result,
+      };
+    } catch (error: any) {
+      this.logger.error('Error importing containers:', error);
+      throw error;
+    }
+  }
 }

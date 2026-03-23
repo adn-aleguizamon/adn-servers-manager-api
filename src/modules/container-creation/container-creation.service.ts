@@ -175,7 +175,7 @@ export class ContainerCreationService {
       await this.prisma.mariaDBConfigTemplate.update({
         where: { id: container.templateId },
         data: {
-          mycnfContent: config.mycnfContent,
+          configContent: config.mycnfContent || config.configContent,
           innodbBufferPoolSize: config.innodbBufferPoolSize,
         },
       });
