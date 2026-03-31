@@ -127,8 +127,47 @@ export class ContainerCreationService {
         container.server,
         container.slug,
       );
+      
+      // Actualizar estado del contenedor basado en el resultado del ping
+      if (result.success) {
+        // Contenedor respondió correctamente
+        await this.prisma.mariaDBContainer.update({
+          where: { id },
+          data: { 
+            status: result.status === 'running' ? 'running' : 'stopped',
+            updatedAt: new Date(),
+          },
+        });
+      } else if (result.error === 'Agent not available') {
+        // Agente no disponible
+        await this.prisma.mariaDBContainer.update({
+          where: { id },
+          data: { 
+            status: 'unknown',
+            updatedAt: new Date(),
+          },
+        });
+      } else if (result.error === 'Container not found') {
+        // Contenedor no encontrado o detenido
+        await this.prisma.mariaDBContainer.update({
+          where: { id },
+          data: { 
+            status: 'stopped',
+            updatedAt: new Date(),
+          },
+        });
+      }
+      
       return result;
     } catch (error) {
+      // Actualizar estado a unknown en caso de error
+      await this.prisma.mariaDBContainer.update({
+        where: { id },
+        data: { 
+          status: 'unknown',
+          updatedAt: new Date(),
+        },
+      });
       throw new Error(`Failed to ping container: ${error.message}`);
     }
   }
@@ -148,8 +187,36 @@ export class ContainerCreationService {
         container.server,
         container.slug,
       );
-      return result;
+      
+      // Actualizar estado de MariaDB basado en el resultado
+      if (result.status === 'healthy' && result.connections !== 'N/A') {
+        await this.prisma.mariaDBContainer.update({
+          where: { id },
+          data: { 
+            mariadbStatus: 'healthy',
+            updatedAt: new Date(),
+          },
+        });
+      } else {
+        await this.prisma.mariaDBContainer.update({
+          where: { id },
+          data: { 
+            mariadbStatus: 'unhealthy',
+            updatedAt: new Date(),
+          },
+        });
+      }
+      
+      return { success: true, data: result };
     } catch (error) {
+      // Actualizar estado a unknown en caso de error
+      await this.prisma.mariaDBContainer.update({
+        where: { id },
+        data: { 
+          mariadbStatus: 'unknown',
+          updatedAt: new Date(),
+        },
+      });
       throw new Error(`Failed to health check container: ${error.message}`);
     }
   }
@@ -184,6 +251,27 @@ export class ContainerCreationService {
     } catch (error) {
       throw new Error(`Failed to update container config: ${error.message}`);
     }
+  }
+
+  async deleteContainer(id: string) {
+    const container = await this.prisma.mariaDBContainer.findUnique({
+      where: { id },
+      include: { template: true },
+    });
+
+    if (!container) {
+      throw new NotFoundException(`Container with ID ${id} not found`);
+    }
+
+    // Eliminar el contenedor de la base de datos
+    await this.prisma.mariaDBContainer.delete({
+      where: { id },
+    });
+
+    return { 
+      success: true, 
+      message: `Container ${container.clientName} deleted from database successfully` 
+    };
   }
 
   async cancelJob(id: string) {

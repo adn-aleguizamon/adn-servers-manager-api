@@ -70,7 +70,9 @@ export class NetcupAuthController {
   @Post('device-flow/complete')
   @Roles('admin')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Verificar estado de autorización OAuth Device Flow con Netcup' })
+  @ApiOperation({
+    summary: 'Verificar estado de autorización OAuth Device Flow con Netcup',
+  })
   @ApiResponse({
     status: 200,
     description: 'Estado de la autorización verificado',

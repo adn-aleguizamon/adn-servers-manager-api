@@ -20,16 +20,25 @@ export class DevAuthGuard implements CanActivate {
     // Usuario mock para desarrollo
     const mockUser: AuthenticatedUser = {
       id: this.configService.get<string>('dev.mockUserId') || 'dev-user-123',
-      email: this.configService.get<string>('dev.mockUserEmail') || 'dev@localhost.com',
-      name: this.configService.get<string>('dev.mockUserName') || 'Developer User',
-      role: (this.configService.get<string>('dev.mockUserRole') || 'user') as AuthenticatedUser['role'],
-      tenantId: this.configService.get<string>('dev.mockTenantId') || 'dev-tenant-123',
-      tenantName: this.configService.get<string>('dev.mockTenantName') || 'Development Tenant',
+      email:
+        this.configService.get<string>('dev.mockUserEmail') ||
+        'dev@localhost.com',
+      name:
+        this.configService.get<string>('dev.mockUserName') || 'Developer User',
+      role: (this.configService.get<string>('dev.mockUserRole') ||
+        'user') as AuthenticatedUser['role'],
+      tenantId:
+        this.configService.get<string>('dev.mockTenantId') || 'dev-tenant-123',
+      tenantName:
+        this.configService.get<string>('dev.mockTenantName') ||
+        'Development Tenant',
     };
 
     request['user'] = mockUser;
 
-    this.logger.debug(`🔓 Dev mode: Usuario mock inyectado - ${mockUser.email}`);
+    this.logger.debug(
+      `🔓 Dev mode: Usuario mock inyectado - ${mockUser.email}`,
+    );
 
     return true;
   }

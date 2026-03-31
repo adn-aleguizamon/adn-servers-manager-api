@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Body, Param, Delete, Query, Patch } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Delete,
+  Query,
+  Patch,
+} from '@nestjs/common';
 import { ContainerCreationService } from './container-creation.service';
 import { ContainerSyncService } from './services/container-sync.service';
 import { CreateBatchDto } from './dto/create-batch.dto';
@@ -81,6 +90,14 @@ export class ContainerCreationController {
 
   @Post('import-containers')
   importContainers(@Body() data: { serverId: string; containerIds: string[] }) {
-    return this.containerSyncService.importContainers(data.serverId, data.containerIds);
+    return this.containerSyncService.importContainers(
+      data.serverId,
+      data.containerIds,
+    );
+  }
+
+  @Delete('containers/:id')
+  deleteContainer(@Param('id') id: string) {
+    return this.containerCreationService.deleteContainer(id);
   }
 }

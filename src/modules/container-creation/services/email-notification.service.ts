@@ -39,7 +39,8 @@ export class EmailNotificationService {
   }
 
   private generateEmailHtml(data: EmailNotificationData): string {
-    const status = data.failedCount > 0 ? 'completed with errors' : 'completed successfully';
+    const status =
+      data.failedCount > 0 ? 'completed with errors' : 'completed successfully';
     const statusColor = data.failedCount > 0 ? '#f59e0b' : '#10b981';
 
     return `

@@ -36,8 +36,9 @@ export class SsoAuthGuard implements CanActivate {
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const enableDevMode = this.configService.get<string>('dev.enableDevMode') === 'true';
-    
+    const enableDevMode =
+      this.configService.get<string>('dev.enableDevMode') === 'true';
+
     if (enableDevMode) {
       this.logger.warn('🔓 DEV MODE ENABLED - Using mock authentication');
       return this.devAuthGuard.canActivate(context);

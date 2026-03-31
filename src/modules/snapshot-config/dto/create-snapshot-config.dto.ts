@@ -41,7 +41,8 @@ export class CreateSnapshotConfigDto {
   timezone?: string = 'America/Caracas';
 
   @ApiPropertyOptional({
-    description: 'Nombre del disco a respaldar (no requerido para snapshots online)',
+    description:
+      'Nombre del disco a respaldar (no requerido para snapshots online)',
     example: 'vda',
     default: 'vda',
   })

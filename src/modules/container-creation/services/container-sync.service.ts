@@ -33,10 +33,10 @@ export class ContainerSyncService {
     try {
       // Obtener lista de contenedores desde el agente
       const remoteContainers = await this.agentClient.listContainers(serverId);
-      
+
       // Filtrar solo contenedores MariaDB
-      const mariadbContainers = remoteContainers.filter(c => 
-        c.image?.includes('mariadb') || c.name?.startsWith('mariadb-')
+      const mariadbContainers = remoteContainers.filter(
+        (c) => c.image?.includes('mariadb') || c.name?.startsWith('mariadb-'),
       );
 
       result.total = mariadbContainers.length;
@@ -46,7 +46,10 @@ export class ContainerSyncService {
         try {
           await this.processContainer(serverId, container, result);
         } catch (error: any) {
-          this.logger.error(`Error processing container ${container.name}:`, error);
+          this.logger.error(
+            `Error processing container ${container.name}:`,
+            error,
+          );
           result.errors.push(`${container.name}: ${error.message}`);
           result.skipped++;
         }
@@ -59,41 +62,57 @@ export class ContainerSyncService {
     }
   }
 
-  private async processContainer(serverId: string, container: any, result: SyncResult) {
+  private async processContainer(
+    serverId: string,
+    container: any,
+    result: SyncResult,
+  ) {
     // Extraer información del contenedor
     const slug = this.extractSlugFromName(container.name);
     const port = this.extractPort(container);
-    
+
     if (!slug || !port) {
       throw new Error('Could not extract slug or port from container');
+    }
+
+    // Obtener servidor para pasar al agentClient
+    const server = await this.prisma.server.findUnique({
+      where: { id: serverId },
+    });
+
+    if (!server) {
+      throw new Error('Server not found');
     }
 
     // Obtener configuración my.cnf del contenedor
     let mycnfContent = '';
     let innodbMemory = '2G';
-    
+    let containerMemory = '2.6g';
+
     try {
-      const config = await this.agentClient.getContainerConfig(serverId, slug);
+      const config = await this.agentClient.getContainerConfig(server, slug);
       mycnfContent = config.mycnfContent || '';
       innodbMemory = config.innodbBufferPoolSize || '2G';
+      containerMemory = config.memoryLimit || '2.6g';
     } catch (error) {
       this.logger.warn(`Could not get config for ${slug}, using defaults`);
     }
 
     // Buscar o crear plantilla
-    const templateId = await this.getOrCreateTemplate(mycnfContent, innodbMemory);
+    const templateId = await this.getOrCreateTemplate(
+      mycnfContent,
+      innodbMemory,
+      container.name,
+    );
 
     // Extraer nombre del cliente del slug
     const clientName = this.extractClientNameFromSlug(slug);
 
-    // Calcular memoria del contenedor
-    const containerMemory = this.extractContainerMemory(container);
-
     // Buscar si ya existe en BD
     const existing = await this.prisma.mariaDBContainer.findUnique({
-      where: { 
-        serverId_slug: { serverId, slug } 
-      }
+      where: {
+        serverId_slug: { serverId, slug },
+      },
     });
 
     if (existing) {
@@ -102,6 +121,7 @@ export class ContainerSyncService {
         where: { id: existing.id },
         data: {
           port,
+          templateId,
           innodbBufferPoolSize: innodbMemory,
           memoryLimit: containerMemory,
           status: this.mapContainerState(container.state),
@@ -131,10 +151,14 @@ export class ContainerSyncService {
     }
   }
 
-  private async getOrCreateTemplate(mycnfContent: string, innodbMemory: string): Promise<string> {
+  private async getOrCreateTemplate(
+    mycnfContent: string,
+    innodbMemory: string,
+    containerName: string,
+  ): Promise<string> {
     // Intentar encontrar plantilla existente con el mismo contenido
     const existing = await this.prisma.mariaDBConfigTemplate.findFirst({
-      where: { 
+      where: {
         configContent: mycnfContent,
       },
     });
@@ -143,11 +167,17 @@ export class ContainerSyncService {
       return existing.id;
     }
 
-    // Crear nueva plantilla
+    // Crear nueva plantilla con formato my_PUERTO
+    const slug = this.extractSlugFromName(containerName);
+    const port = this.extractPortFromSlug(slug);
+    const clientName = this.extractClientNameFromSlug(slug);
+    const templateName = `my_${port}`;
+    const templateDescription = `${port} - ${clientName}`;
+    
     const template = await this.prisma.mariaDBConfigTemplate.create({
       data: {
-        name: `Synced Template ${new Date().toISOString()}`,
-        description: 'Auto-created from container sync',
+        name: templateName,
+        description: templateDescription,
         configContent: mycnfContent || '# Empty config',
         innodbBufferPoolSize: innodbMemory,
         isDefault: false,
@@ -163,22 +193,23 @@ export class ContainerSyncService {
     return containerName.replace(/^mariadb-/, '');
   }
 
-  private extractPort(container: any): number | null {
-    if (container.ports && container.ports.length > 0) {
-      return container.ports[0];
-    }
-    return null;
+  private extractPortFromSlug(slug: string): number {
+    // Asume formato: {puerto}-{nombre-cliente}
+    const match = slug.match(/^(\d+)-/);
+    return match ? parseInt(match[1], 10) : 0;
   }
 
   private extractClientNameFromSlug(slug: string): string {
     // Asume formato: {puerto}-{nombre-cliente}
     const parts = slug.split('-');
-    return parts.slice(1).join('-') || slug;
+    return parts.slice(1).join('-').toUpperCase();
   }
 
-  private extractContainerMemory(container: any): string {
-    // Intentar extraer de labels o usar default
-    return container.labels?.['mem_limit'] || '2.6g';
+  private extractPort(container: any): number | null {
+    if (container.ports && container.ports.length > 0) {
+      return container.ports[0];
+    }
+    return null;
   }
 
   private extractVolumeName(container: any): string {
@@ -194,11 +225,11 @@ export class ContainerSyncService {
 
   private mapContainerState(state: string): string {
     const stateMap: Record<string, string> = {
-      'running': 'running',
-      'exited': 'stopped',
-      'created': 'created',
-      'paused': 'paused',
-      'restarting': 'restarting',
+      running: 'running',
+      exited: 'stopped',
+      created: 'created',
+      paused: 'paused',
+      restarting: 'restarting',
     };
     return stateMap[state?.toLowerCase()] || 'unknown';
   }
@@ -207,10 +238,10 @@ export class ContainerSyncService {
     try {
       // Obtener lista de contenedores desde el agente
       const remoteContainers = await this.agentClient.listContainers(serverId);
-      
+
       // Filtrar solo contenedores MariaDB
-      const mariadbContainers = remoteContainers.filter(c => 
-        c.image?.includes('mariadb') || c.name?.startsWith('mariadb-')
+      const mariadbContainers = remoteContainers.filter(
+        (c) => c.image?.includes('mariadb') || c.name?.startsWith('mariadb-'),
       );
 
       // Verificar cuáles ya existen en BD
@@ -218,9 +249,9 @@ export class ContainerSyncService {
         mariadbContainers.map(async (container) => {
           const slug = this.extractSlugFromName(container.name);
           const existing = await this.prisma.mariaDBContainer.findUnique({
-            where: { 
-              serverId_slug: { serverId, slug } 
-            }
+            where: {
+              serverId_slug: { serverId, slug },
+            },
           });
 
           return {
@@ -230,7 +261,7 @@ export class ContainerSyncService {
             exists: !!existing,
             existingId: existing?.id,
           };
-        })
+        }),
       );
 
       return containersWithStatus;
@@ -240,7 +271,10 @@ export class ContainerSyncService {
     }
   }
 
-  async importContainers(serverId: string, containerIds: string[]): Promise<any> {
+  async importContainers(
+    serverId: string,
+    containerIds: string[],
+  ): Promise<any> {
     const result: SyncResult = {
       total: containerIds.length,
       created: 0,
@@ -252,10 +286,10 @@ export class ContainerSyncService {
     try {
       // Obtener lista completa de contenedores
       const remoteContainers = await this.agentClient.listContainers(serverId);
-      
+
       // Filtrar solo los seleccionados
-      const selectedContainers = remoteContainers.filter(c => 
-        containerIds.includes(c.id)
+      const selectedContainers = remoteContainers.filter((c) =>
+        containerIds.includes(c.id),
       );
 
       // Procesar cada contenedor
@@ -263,7 +297,10 @@ export class ContainerSyncService {
         try {
           await this.processContainer(serverId, container, result);
         } catch (error: any) {
-          this.logger.error(`Error importing container ${container.name}:`, error);
+          this.logger.error(
+            `Error importing container ${container.name}:`,
+            error,
+          );
           result.errors.push(`${container.name}: ${error.message}`);
           result.skipped++;
         }

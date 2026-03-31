@@ -1,4 +1,12 @@
-import { IsString, IsNotEmpty, IsOptional, IsInt, IsBoolean, IsJSON, IsIP } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsInt,
+  IsBoolean,
+  IsJSON,
+  IsIP,
+} from 'class-validator';
 
 export class CreateServerDto {
   @IsString()

@@ -29,7 +29,9 @@ export class ContainerCreationProcessor {
     const { jobId, serverId, containers, notifyEmail } = job.data;
     const startTime = Date.now();
 
-    this.logger.log(`Processing batch job ${jobId} with ${containers.length} containers`);
+    this.logger.log(
+      `Processing batch job ${jobId} with ${containers.length} containers`,
+    );
 
     // Actualizar job a "processing"
     await this.prisma.containerCreationJob.update({
@@ -40,11 +42,15 @@ export class ContainerCreationProcessor {
       },
     });
 
-    await this.addLog(jobId, 'info', `Starting batch creation of ${containers.length} containers`);
+    await this.addLog(
+      jobId,
+      'info',
+      `Starting batch creation of ${containers.length} containers`,
+    );
 
     let createdCount = 0;
     let failedCount = 0;
-    let skippedCount = 0;
+    const skippedCount = 0;
 
     // Procesar cada contenedor
     for (let i = 0; i < containers.length; i++) {
@@ -52,10 +58,16 @@ export class ContainerCreationProcessor {
       const progress = Math.round(((i + 1) / containers.length) * 100);
 
       try {
-        await this.addLog(jobId, 'info', `Creating container ${i + 1}/${containers.length}: ${container.clientName}`);
+        await this.addLog(
+          jobId,
+          'info',
+          `Creating container ${i + 1}/${containers.length}: ${container.clientName}`,
+        );
 
         // Obtener plantilla
-        const template = await this.templatesService.findOne(container.templateId);
+        const template = await this.templatesService.findOne(
+          container.templateId,
+        );
 
         // Crear contenedor via agente
         const result = await this.agentClient.createContainer(serverId, {
@@ -88,11 +100,22 @@ export class ContainerCreationProcessor {
         });
 
         createdCount++;
-        await this.addLog(jobId, 'info', `✓ Container ${container.clientName} created successfully`);
+        await this.addLog(
+          jobId,
+          'info',
+          `✓ Container ${container.clientName} created successfully`,
+        );
       } catch (error: any) {
         failedCount++;
-        await this.addLog(jobId, 'error', `✗ Failed to create ${container.clientName}: ${error.message}`);
-        this.logger.error(`Error creating container ${container.clientName}:`, error);
+        await this.addLog(
+          jobId,
+          'error',
+          `✗ Failed to create ${container.clientName}: ${error.message}`,
+        );
+        this.logger.error(
+          `Error creating container ${container.clientName}:`,
+          error,
+        );
       }
 
       // Actualizar progreso
@@ -130,17 +153,22 @@ export class ContainerCreationProcessor {
 
     // Enviar email si se configuró
     if (notifyEmail) {
-      const server = await this.prisma.server.findUnique({ where: { id: serverId } });
-      
-      const emailSent = await this.emailService.sendJobCompletionEmail(notifyEmail, {
-        jobId,
-        serverName: server?.name || 'Unknown',
-        totalContainers: containers.length,
-        createdCount,
-        failedCount,
-        skippedCount,
-        duration,
+      const server = await this.prisma.server.findUnique({
+        where: { id: serverId },
       });
+
+      const emailSent = await this.emailService.sendJobCompletionEmail(
+        notifyEmail,
+        {
+          jobId,
+          serverName: server?.name || 'Unknown',
+          totalContainers: containers.length,
+          createdCount,
+          failedCount,
+          skippedCount,
+          duration,
+        },
+      );
 
       await this.prisma.containerCreationJob.update({
         where: { id: jobId },
@@ -151,7 +179,12 @@ export class ContainerCreationProcessor {
     this.logger.log(`Batch job ${jobId} completed`);
   }
 
-  private async addLog(jobId: string, level: string, message: string, metadata?: any) {
+  private async addLog(
+    jobId: string,
+    level: string,
+    message: string,
+    metadata?: any,
+  ) {
     await this.prisma.containerCreationLog.create({
       data: {
         jobId,

@@ -253,12 +253,14 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: '[DEV] Login de desarrollo',
-    description: 'Endpoint solo para desarrollo local. Simula un login sin SSO.',
+    description:
+      'Endpoint solo para desarrollo local. Simula un login sin SSO.',
   })
   @ApiResponse({ status: 200, description: 'Login de desarrollo exitoso' })
   async devLogin(@Res() res: Response) {
-    const enableDevMode = this.configService.get<string>('dev.enableDevMode') === 'true';
-    
+    const enableDevMode =
+      this.configService.get<string>('dev.enableDevMode') === 'true';
+
     if (!enableDevMode) {
       return res.status(HttpStatus.FORBIDDEN).json({
         statusCode: 403,
@@ -276,17 +278,25 @@ export class AuthController {
 
     this.logger.log('🔓 Dev login successful');
 
-    return res.json({ 
+    return res.json({
       success: true,
       message: 'Dev mode login successful',
       user: {
         id: this.configService.get<string>('dev.mockUserId') || 'dev-user-123',
-        email: this.configService.get<string>('dev.mockUserEmail') || 'dev@localhost.com',
-        name: this.configService.get<string>('dev.mockUserName') || 'Developer User',
+        email:
+          this.configService.get<string>('dev.mockUserEmail') ||
+          'dev@localhost.com',
+        name:
+          this.configService.get<string>('dev.mockUserName') ||
+          'Developer User',
         role: this.configService.get<string>('dev.mockUserRole') || 'user',
-        tenantId: this.configService.get<string>('dev.mockTenantId') || 'dev-tenant-123',
-        tenantName: this.configService.get<string>('dev.mockTenantName') || 'Development Tenant',
-      }
+        tenantId:
+          this.configService.get<string>('dev.mockTenantId') ||
+          'dev-tenant-123',
+        tenantName:
+          this.configService.get<string>('dev.mockTenantName') ||
+          'Development Tenant',
+      },
     });
   }
 }

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateServerDto } from './dto/create-server.dto';
 import { UpdateServerDto } from './dto/update-server.dto';
@@ -51,7 +55,9 @@ export class ServersService {
     });
   }
 
-  async ping(id: string): Promise<{ success: boolean; latency?: number; error?: string }> {
+  async ping(
+    id: string,
+  ): Promise<{ success: boolean; latency?: number; error?: string }> {
     const server = await this.findOne(id);
 
     if (!server.agentPort || !server.agentApiKey) {
@@ -62,7 +68,7 @@ export class ServersService {
 
     try {
       const url = `http://${server.ipAddress}:${server.agentPort}/api/ping`;
-      
+
       await axios.get(url, {
         headers: {
           Authorization: `Bearer ${server.agentApiKey}`,
@@ -96,7 +102,7 @@ export class ServersService {
 
     try {
       const url = `http://${server.ipAddress}:${server.agentPort}/api/containers/list`;
-      
+
       const response = await axios.get(url, {
         headers: {
           Authorization: `Bearer ${server.agentApiKey}`,
@@ -106,7 +112,9 @@ export class ServersService {
 
       return response.data;
     } catch (error: any) {
-      throw new BadRequestException(`Failed to sync containers: ${error.message}`);
+      throw new BadRequestException(
+        `Failed to sync containers: ${error.message}`,
+      );
     }
   }
 }

@@ -5,14 +5,14 @@ export class MemoryCalculatorService {
   parseMemory(memoryString: string): number {
     const cleaned = memoryString.trim().toUpperCase();
     const match = cleaned.match(/^(\d+(?:\.\d+)?)\s*([GMK])?$/);
-    
+
     if (!match) {
       throw new Error(`Invalid memory format: ${memoryString}`);
     }
-    
+
     const value = parseFloat(match[1]);
     const unit = match[2] || 'M';
-    
+
     // Convertir a bytes
     switch (unit) {
       case 'G':
@@ -28,16 +28,16 @@ export class MemoryCalculatorService {
 
   formatMemory(bytes: number): string {
     const mb = 1024 * 1024;
-    
+
     // Calcular en MB con redondeo hacia arriba
-    let mbValue = Math.ceil(bytes / mb);
-    
+    const mbValue = Math.ceil(bytes / mb);
+
     // Si es mayor o igual a 1024 MB, convertir a GB
     if (mbValue >= 1024) {
       const gbValue = Math.ceil(mbValue / 1024);
       return `${gbValue}g`;
     }
-    
+
     return `${mbValue}m`;
   }
 

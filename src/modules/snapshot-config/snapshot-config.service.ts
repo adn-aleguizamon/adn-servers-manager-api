@@ -167,7 +167,7 @@ export class SnapshotConfigService {
         netcupServerName,
         schedule: finalDto.schedule,
         timezone: finalDto.timezone || 'America/Caracas',
-        diskName: finalDto.onlineSnapshot ? null : (finalDto.diskName || 'vda'),
+        diskName: finalDto.onlineSnapshot ? null : finalDto.diskName || 'vda',
         onlineSnapshot: finalDto.onlineSnapshot || false,
         shutdownBefore: finalDto.shutdownBefore ?? true,
         startupAfter: finalDto.startupAfter ?? true,

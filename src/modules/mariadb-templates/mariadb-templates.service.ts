@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
@@ -23,10 +27,7 @@ export class MariadbTemplatesService {
 
   async findAll() {
     return this.prisma.mariaDBConfigTemplate.findMany({
-      orderBy: [
-        { isDefault: 'desc' },
-        { createdAt: 'desc' },
-      ],
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
     });
   }
 
@@ -60,7 +61,7 @@ export class MariadbTemplatesService {
     // Si se marca como default, desmarcar otros
     if (updateTemplateDto.isDefault) {
       await this.prisma.mariaDBConfigTemplate.updateMany({
-        where: { 
+        where: {
           isDefault: true,
           NOT: { id },
         },

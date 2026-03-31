@@ -123,7 +123,10 @@ export class NetcupAuthService {
       this.logger.log('Verificando estado de autorización Device Flow');
 
       const params = new URLSearchParams();
-      params.append('grant_type', 'urn:ietf:params:oauth:grant-type:device_code');
+      params.append(
+        'grant_type',
+        'urn:ietf:params:oauth:grant-type:device_code',
+      );
       params.append('device_code', deviceCode);
       params.append('client_id', this.CLIENT_ID);
 
@@ -179,9 +182,7 @@ export class NetcupAuthService {
 
       if (errorData?.error === 'access_denied') {
         this.logger.warn('Usuario rechazó la autorización');
-        throw new BadRequestException(
-          'El usuario rechazó la autorización.',
-        );
+        throw new BadRequestException('El usuario rechazó la autorización.');
       }
 
       this.logger.error('Error al verificar Device Flow', error);

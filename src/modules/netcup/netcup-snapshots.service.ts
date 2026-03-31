@@ -1,10 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { NetcupApiService } from './netcup-api.service';
-import {
-  NetcupSnapshot,
-  DryRunResult,
-  NetcupTask,
-} from './types/netcup.types';
+import { NetcupSnapshot, DryRunResult, NetcupTask } from './types/netcup.types';
 
 @Injectable()
 export class NetcupSnapshotsService {
