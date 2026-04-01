@@ -98,6 +98,24 @@ export class ContainerSyncService {
       this.logger.warn(`Could not get config for ${slug}, using defaults`);
     }
 
+    // Obtener estado de MariaDB mediante health check
+    let mariadbStatus = 'unknown';
+    const containerState = this.mapContainerState(container.state);
+    
+    if (containerState === 'running') {
+      try {
+        const health = await this.agentClient.healthCheckContainer(server, slug);
+        if (health.status === 'healthy' && health.connections !== 'N/A') {
+          mariadbStatus = 'healthy';
+        } else {
+          mariadbStatus = 'unhealthy';
+        }
+      } catch (error) {
+        this.logger.warn(`Could not get health for ${slug}, setting as unknown`);
+        mariadbStatus = 'unknown';
+      }
+    }
+
     // Buscar o crear plantilla
     const templateId = await this.getOrCreateTemplate(
       mycnfContent,
@@ -124,7 +142,8 @@ export class ContainerSyncService {
           templateId,
           innodbBufferPoolSize: innodbMemory,
           memoryLimit: containerMemory,
-          status: this.mapContainerState(container.state),
+          status: containerState,
+          mariadbStatus,
           containerName: container.name,
         },
       });
@@ -144,7 +163,8 @@ export class ContainerSyncService {
           memoryLimit: containerMemory,
           templateId,
           mysqlRootPassword: 'synced', // Password no se puede recuperar
-          status: this.mapContainerState(container.state),
+          status: containerState,
+          mariadbStatus,
         },
       });
       result.created++;

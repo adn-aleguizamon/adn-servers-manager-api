@@ -47,6 +47,7 @@ export class ContainerCreationController {
   @Get('containers')
   findAllContainers(
     @Query('serverId') serverId?: string,
+    @Query('search') search?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('sortBy') sortBy?: string,
@@ -56,6 +57,7 @@ export class ContainerCreationController {
     const limitNum = limit ? parseInt(limit, 10) : 10;
     return this.containerCreationService.findAllContainers(
       serverId,
+      search,
       pageNum,
       limitNum,
       sortBy,
@@ -99,5 +101,13 @@ export class ContainerCreationController {
   @Delete('containers/:id')
   deleteContainer(@Param('id') id: string) {
     return this.containerCreationService.deleteContainer(id);
+  }
+
+  @Patch('containers/:id/update')
+  updateContainer(
+    @Param('id') id: string,
+    @Body() updateDto: { memoryLimit: string; mycnfContent: string },
+  ) {
+    return this.containerCreationService.updateContainer(id, updateDto);
   }
 }

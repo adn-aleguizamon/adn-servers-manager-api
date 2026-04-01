@@ -206,4 +206,31 @@ export class AgentClientService {
       );
     }
   }
+
+  async updateContainer(
+    server: { ipAddress: string; agentPort: number; agentApiKey: string },
+    slug: string,
+    payload: { memoryLimit: string; mycnfContent: string }
+  ): Promise<any> {
+    if (!server.agentPort || !server.agentApiKey) {
+      throw new BadRequestException('Server does not have agent configuration');
+    }
+
+    const url = `http://${server.ipAddress}:${server.agentPort}/api/containers/${slug}/update`;
+
+    try {
+      const response = await axios.post(url, payload, {
+        headers: {
+          Authorization: `Bearer ${server.agentApiKey}`,
+        },
+        timeout: 60000, // 60 segundos para permitir el rollback
+      });
+
+      return response.data;
+    } catch (error: any) {
+      throw new BadRequestException(
+        `Failed to update container: ${error.response?.data?.message || error.message}`,
+      );
+    }
+  }
 }
