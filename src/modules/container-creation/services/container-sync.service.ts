@@ -101,17 +101,22 @@ export class ContainerSyncService {
     // Obtener estado de MariaDB mediante health check
     let mariadbStatus = 'unknown';
     const containerState = this.mapContainerState(container.state);
-    
+
     if (containerState === 'running') {
       try {
-        const health = await this.agentClient.healthCheckContainer(server, slug);
+        const health = await this.agentClient.healthCheckContainer(
+          server,
+          slug,
+        );
         if (health.status === 'healthy' && health.connections !== 'N/A') {
           mariadbStatus = 'healthy';
         } else {
           mariadbStatus = 'unhealthy';
         }
       } catch (error) {
-        this.logger.warn(`Could not get health for ${slug}, setting as unknown`);
+        this.logger.warn(
+          `Could not get health for ${slug}, setting as unknown`,
+        );
         mariadbStatus = 'unknown';
       }
     }
@@ -178,18 +183,20 @@ export class ContainerSyncService {
   ): Promise<string> {
     // Cada contenedor debe tener su propia plantilla única
     // No reutilizar plantillas existentes aunque tengan el mismo contenido
-    
+
     // Crear nueva plantilla con formato my_PUERTO-CLIENTE
     const slug = this.extractSlugFromName(containerName);
     const port = this.extractPortFromSlug(slug);
     const clientName = this.extractClientNameFromSlug(slug);
-    
+
     // Usar slug completo para nombre único: my_3306-cliente-nombre
     const templateName = `my_${slug}`;
     const templateDescription = `${port} - ${clientName}`;
-    
-    this.logger.log(`Creating template ${templateName} for container ${containerName}`);
-    
+
+    this.logger.log(
+      `Creating template ${templateName} for container ${containerName}`,
+    );
+
     const template = await this.prisma.mariaDBConfigTemplate.create({
       data: {
         name: templateName,

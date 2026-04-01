@@ -44,13 +44,14 @@ export class MariadbTemplatesService {
     });
 
     // Transformar para incluir lista de servidores únicos
-    return templates.map(template => {
+    return templates.map((template) => {
       const servers = template.containers
-        .map(c => c.server)
-        .filter((server, index, self) => 
-          index === self.findIndex(s => s.id === server.id)
+        .map((c) => c.server)
+        .filter(
+          (server, index, self) =>
+            index === self.findIndex((s) => s.id === server.id),
         );
-      
+
       return {
         ...template,
         servers,

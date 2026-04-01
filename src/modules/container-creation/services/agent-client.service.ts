@@ -94,7 +94,10 @@ export class AgentClientService {
     }
   }
 
-  async getContainerConfig(server: { ipAddress: string; agentPort: number; agentApiKey: string }, slug: string): Promise<any> {
+  async getContainerConfig(
+    server: { ipAddress: string; agentPort: number; agentApiKey: string },
+    slug: string,
+  ): Promise<any> {
     if (!server.agentPort || !server.agentApiKey) {
       throw new BadRequestException('Server does not have agent configuration');
     }
@@ -117,7 +120,10 @@ export class AgentClientService {
     }
   }
 
-  async pingContainer(server: { ipAddress: string; agentPort: number; agentApiKey: string }, slug: string): Promise<any> {
+  async pingContainer(
+    server: { ipAddress: string; agentPort: number; agentApiKey: string },
+    slug: string,
+  ): Promise<any> {
     if (!server.agentPort || !server.agentApiKey) {
       throw new BadRequestException('Server does not have agent configuration');
     }
@@ -139,34 +145,40 @@ export class AgentClientService {
       return response.data;
     } catch (error: any) {
       // Manejar errores de conexión (agente no disponible)
-      if (error.code === 'ECONNREFUSED' || error.code === 'ETIMEDOUT' || error.code === 'ENOTFOUND') {
+      if (
+        error.code === 'ECONNREFUSED' ||
+        error.code === 'ETIMEDOUT' ||
+        error.code === 'ENOTFOUND'
+      ) {
         return {
           success: false,
           error: 'Agent not available',
-          message: 'Cannot connect to the container agent. The agent may be offline.',
+          message:
+            'Cannot connect to the container agent. The agent may be offline.',
           slug,
           agentStatus: 'offline',
         };
       }
-      
+
       if (error.response?.status === 404) {
         // Verificar si es un error del endpoint o del contenedor
         const errorData = error.response?.data;
-        
+
         // Si el agente responde con datos estructurados, es que el endpoint existe
         if (errorData && typeof errorData === 'object' && errorData.error) {
           // El endpoint existe, pero el contenedor no fue encontrado o está detenido
           return {
             success: false,
             error: errorData.error,
-            message: errorData.error === 'Container not found' 
-              ? 'El contenedor no existe o está detenido'
-              : errorData.message || 'Container error',
+            message:
+              errorData.error === 'Container not found'
+                ? 'El contenedor no existe o está detenido'
+                : errorData.message || 'Container error',
             slug,
             containerName: errorData.containerName,
           };
         }
-        
+
         // Si es un 404 HTML, el endpoint no existe (agente legacy)
         return {
           success: false,
@@ -177,14 +189,17 @@ export class AgentClientService {
           agentVersion: 'legacy',
         };
       }
-      
+
       throw new BadRequestException(
         `Failed to ping container: ${error.response?.data?.message || error.message}`,
       );
     }
   }
 
-  async healthCheckContainer(server: { ipAddress: string; agentPort: number; agentApiKey: string }, slug: string): Promise<any> {
+  async healthCheckContainer(
+    server: { ipAddress: string; agentPort: number; agentApiKey: string },
+    slug: string,
+  ): Promise<any> {
     if (!server.agentPort || !server.agentApiKey) {
       throw new BadRequestException('Server does not have agent configuration');
     }
@@ -210,7 +225,7 @@ export class AgentClientService {
   async updateContainer(
     server: { ipAddress: string; agentPort: number; agentApiKey: string },
     slug: string,
-    payload: { memoryLimit: string; mycnfContent: string }
+    payload: { memoryLimit: string; mycnfContent: string },
   ): Promise<any> {
     if (!server.agentPort || !server.agentApiKey) {
       throw new BadRequestException('Server does not have agent configuration');

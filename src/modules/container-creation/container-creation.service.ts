@@ -87,17 +87,15 @@ export class ContainerCreationService {
     sortOrder: 'asc' | 'desc' = 'desc',
   ) {
     const where: any = {};
-    
+
     if (serverId) {
       where.serverId = serverId;
     }
 
     if (search) {
       const portNumber = parseInt(search, 10);
-      where.OR = [
-        { clientName: { contains: search, mode: 'insensitive' } },
-      ];
-      
+      where.OR = [{ clientName: { contains: search, mode: 'insensitive' } }];
+
       if (!isNaN(portNumber)) {
         where.OR.push({ port: portNumber });
       }
@@ -146,13 +144,13 @@ export class ContainerCreationService {
         container.server,
         container.slug,
       );
-      
+
       // Actualizar estado del contenedor basado en el resultado del ping
       if (result.success) {
         // Contenedor respondió correctamente
         await this.prisma.mariaDBContainer.update({
           where: { id },
-          data: { 
+          data: {
             status: result.status === 'running' ? 'running' : 'stopped',
             updatedAt: new Date(),
           },
@@ -161,7 +159,7 @@ export class ContainerCreationService {
         // Agente no disponible
         await this.prisma.mariaDBContainer.update({
           where: { id },
-          data: { 
+          data: {
             status: 'unknown',
             updatedAt: new Date(),
           },
@@ -170,19 +168,19 @@ export class ContainerCreationService {
         // Contenedor no encontrado o detenido
         await this.prisma.mariaDBContainer.update({
           where: { id },
-          data: { 
+          data: {
             status: 'stopped',
             updatedAt: new Date(),
           },
         });
       }
-      
+
       return result;
     } catch (error) {
       // Actualizar estado a unknown en caso de error
       await this.prisma.mariaDBContainer.update({
         where: { id },
-        data: { 
+        data: {
           status: 'unknown',
           updatedAt: new Date(),
         },
@@ -206,12 +204,12 @@ export class ContainerCreationService {
         container.server,
         container.slug,
       );
-      
+
       // Actualizar estado de MariaDB basado en el resultado
       if (result.status === 'healthy' && result.connections !== 'N/A') {
         await this.prisma.mariaDBContainer.update({
           where: { id },
-          data: { 
+          data: {
             mariadbStatus: 'healthy',
             updatedAt: new Date(),
           },
@@ -219,19 +217,19 @@ export class ContainerCreationService {
       } else {
         await this.prisma.mariaDBContainer.update({
           where: { id },
-          data: { 
+          data: {
             mariadbStatus: 'unhealthy',
             updatedAt: new Date(),
           },
         });
       }
-      
+
       return { success: true, data: result };
     } catch (error) {
       // Actualizar estado a unknown en caso de error
       await this.prisma.mariaDBContainer.update({
         where: { id },
-        data: { 
+        data: {
           mariadbStatus: 'unknown',
           updatedAt: new Date(),
         },
@@ -274,7 +272,8 @@ export class ContainerCreationService {
           container.slug,
         );
         if (pingResult.success) {
-          containerStatus = pingResult.status === 'running' ? 'running' : 'stopped';
+          containerStatus =
+            pingResult.status === 'running' ? 'running' : 'stopped';
         }
       } catch (error) {
         this.logger.warn(`Could not ping container ${container.slug}`);
@@ -288,13 +287,18 @@ export class ContainerCreationService {
             container.server,
             container.slug,
           );
-          if (healthResult.status === 'healthy' && healthResult.connections !== 'N/A') {
+          if (
+            healthResult.status === 'healthy' &&
+            healthResult.connections !== 'N/A'
+          ) {
             mariadbStatus = 'healthy';
           } else {
             mariadbStatus = 'unhealthy';
           }
         } catch (error) {
-          this.logger.warn(`Could not health check container ${container.slug}`);
+          this.logger.warn(
+            `Could not health check container ${container.slug}`,
+          );
         }
       }
 
@@ -309,7 +313,10 @@ export class ContainerCreationService {
         },
       });
 
-      return { success: true, message: 'Configuration and status updated successfully' };
+      return {
+        success: true,
+        message: 'Configuration and status updated successfully',
+      };
     } catch (error) {
       throw new Error(`Failed to update container config: ${error.message}`);
     }
@@ -341,19 +348,26 @@ export class ContainerCreationService {
         await this.prisma.mariaDBConfigTemplate.delete({
           where: { id: container.templateId },
         });
-        this.logger.log(`Template ${container.template.name} deleted as it was only used by this container`);
+        this.logger.log(
+          `Template ${container.template.name} deleted as it was only used by this container`,
+        );
       } catch (error) {
-        this.logger.warn(`Could not delete template ${container.templateId}: ${error.message}`);
+        this.logger.warn(
+          `Could not delete template ${container.templateId}: ${error.message}`,
+        );
       }
     }
 
-    return { 
-      success: true, 
-      message: `Container ${container.clientName} deleted from database successfully` 
+    return {
+      success: true,
+      message: `Container ${container.clientName} deleted from database successfully`,
     };
   }
 
-  async updateContainer(id: string, updateDto: { memoryLimit: string; mycnfContent: string }) {
+  async updateContainer(
+    id: string,
+    updateDto: { memoryLimit: string; mycnfContent: string },
+  ) {
     const container = await this.prisma.mariaDBContainer.findUnique({
       where: { id },
       include: { server: true, template: true },
@@ -363,7 +377,9 @@ export class ContainerCreationService {
       throw new NotFoundException(`Container with ID ${id} not found`);
     }
 
-    this.logger.log(`Updating container ${container.slug} on server ${container.server.name}`);
+    this.logger.log(
+      `Updating container ${container.slug} on server ${container.server.name}`,
+    );
     this.logger.debug('Update data:', {
       memoryLimit: updateDto.memoryLimit,
       mycnfContentLength: updateDto.mycnfContent?.length,
@@ -398,7 +414,9 @@ export class ContainerCreationService {
           },
         });
 
-        this.logger.log(`Updated container ${container.slug} with innodb_buffer_pool_size: ${result.innodbBufferPoolSize}`);
+        this.logger.log(
+          `Updated container ${container.slug} with innodb_buffer_pool_size: ${result.innodbBufferPoolSize}`,
+        );
       }
 
       return result;

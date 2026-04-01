@@ -70,16 +70,19 @@ export class ContainerCreationProcessor {
         );
 
         // Verificar si la plantilla ya tiene contenedores asociados
-        const containersUsingTemplate = await this.prisma.mariaDBContainer.count({
-          where: { templateId: container.templateId },
-        });
+        const containersUsingTemplate =
+          await this.prisma.mariaDBContainer.count({
+            where: { templateId: container.templateId },
+          });
 
         let templateToUse = sourceTemplate;
 
         // Solo clonar si la plantilla ya está siendo usada por otros contenedores
         if (containersUsingTemplate > 0) {
-          this.logger.log(`Template ${sourceTemplate.name} is already in use, creating a copy`);
-          
+          this.logger.log(
+            `Template ${sourceTemplate.name} is already in use, creating a copy`,
+          );
+
           const newTemplate = await this.prisma.mariaDBConfigTemplate.create({
             data: {
               name: `my_${container.slug}`,
@@ -91,10 +94,14 @@ export class ContainerCreationProcessor {
             },
           });
 
-          this.logger.log(`Created template ${newTemplate.name} for container ${container.slug}`);
+          this.logger.log(
+            `Created template ${newTemplate.name} for container ${container.slug}`,
+          );
           templateToUse = newTemplate;
         } else {
-          this.logger.log(`Template ${sourceTemplate.name} is not in use, reusing it`);
+          this.logger.log(
+            `Template ${sourceTemplate.name} is not in use, reusing it`,
+          );
         }
 
         // Crear contenedor via agente
