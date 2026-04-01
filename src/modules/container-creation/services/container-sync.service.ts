@@ -176,23 +176,19 @@ export class ContainerSyncService {
     innodbMemory: string,
     containerName: string,
   ): Promise<string> {
-    // Intentar encontrar plantilla existente con el mismo contenido
-    const existing = await this.prisma.mariaDBConfigTemplate.findFirst({
-      where: {
-        configContent: mycnfContent,
-      },
-    });
-
-    if (existing) {
-      return existing.id;
-    }
-
-    // Crear nueva plantilla con formato my_PUERTO
+    // Cada contenedor debe tener su propia plantilla única
+    // No reutilizar plantillas existentes aunque tengan el mismo contenido
+    
+    // Crear nueva plantilla con formato my_PUERTO-CLIENTE
     const slug = this.extractSlugFromName(containerName);
     const port = this.extractPortFromSlug(slug);
     const clientName = this.extractClientNameFromSlug(slug);
-    const templateName = `my_${port}`;
+    
+    // Usar slug completo para nombre único: my_3306-cliente-nombre
+    const templateName = `my_${slug}`;
     const templateDescription = `${port} - ${clientName}`;
+    
+    this.logger.log(`Creating template ${templateName} for container ${containerName}`);
     
     const template = await this.prisma.mariaDBConfigTemplate.create({
       data: {
