@@ -64,17 +64,45 @@ export class ContainerCreationProcessor {
           `Creating container ${i + 1}/${containers.length}: ${container.clientName}`,
         );
 
-        // Obtener plantilla
-        const template = await this.templatesService.findOne(
+        // Obtener plantilla seleccionada
+        const sourceTemplate = await this.templatesService.findOne(
           container.templateId,
         );
+
+        // Verificar si la plantilla ya tiene contenedores asociados
+        const containersUsingTemplate = await this.prisma.mariaDBContainer.count({
+          where: { templateId: container.templateId },
+        });
+
+        let templateToUse = sourceTemplate;
+
+        // Solo clonar si la plantilla ya está siendo usada por otros contenedores
+        if (containersUsingTemplate > 0) {
+          this.logger.log(`Template ${sourceTemplate.name} is already in use, creating a copy`);
+          
+          const newTemplate = await this.prisma.mariaDBConfigTemplate.create({
+            data: {
+              name: `my_${container.slug}`,
+              description: `${container.port} - ${container.clientName}`,
+              configContent: sourceTemplate.configContent,
+              innodbBufferPoolSize: container.innodbBufferPoolSize,
+              isDefault: false,
+              createdBy: 'system',
+            },
+          });
+
+          this.logger.log(`Created template ${newTemplate.name} for container ${container.slug}`);
+          templateToUse = newTemplate;
+        } else {
+          this.logger.log(`Template ${sourceTemplate.name} is not in use, reusing it`);
+        }
 
         // Crear contenedor via agente
         const result = await this.agentClient.createContainer(serverId, {
           clientName: container.clientName,
           slug: container.slug,
           port: container.port,
-          mycnfContent: template.configContent,
+          mycnfContent: sourceTemplate.configContent,
           innodbBufferPoolSize: container.innodbBufferPoolSize,
           memoryLimit: container.memoryLimit,
           mysqlRootPassword: container.mysqlRootPassword,
@@ -85,7 +113,7 @@ export class ContainerCreationProcessor {
           data: {
             serverId,
             jobId,
-            templateId: container.templateId,
+            templateId: templateToUse.id, // Usar la plantilla original o la nueva
             clientName: container.clientName,
             slug: container.slug,
             port: container.port,
