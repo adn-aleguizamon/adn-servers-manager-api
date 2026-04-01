@@ -26,8 +26,36 @@ export class MariadbTemplatesService {
   }
 
   async findAll() {
-    return this.prisma.mariaDBConfigTemplate.findMany({
+    const templates = await this.prisma.mariaDBConfigTemplate.findMany({
+      include: {
+        containers: {
+          select: {
+            server: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+          distinct: ['serverId'],
+        },
+      },
       orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    // Transformar para incluir lista de servidores únicos
+    return templates.map(template => {
+      const servers = template.containers
+        .map(c => c.server)
+        .filter((server, index, self) => 
+          index === self.findIndex(s => s.id === server.id)
+        );
+      
+      return {
+        ...template,
+        servers,
+        containers: undefined, // No enviar todos los contenedores
+      };
     });
   }
 
