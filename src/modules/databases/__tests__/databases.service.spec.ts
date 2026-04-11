@@ -55,9 +55,7 @@ describe('DatabasesService', () => {
       };
       const mockDatabase = { id: 'db-uuid', ...createDto };
 
-      mockPrismaService.databaseServer.findUnique.mockResolvedValue(
-        mockServer,
-      );
+      mockPrismaService.databaseServer.findUnique.mockResolvedValue(mockServer);
       mockPrismaService.database.findFirst.mockResolvedValue(null);
       mockPrismaService.database.create.mockResolvedValue(mockDatabase);
 
@@ -93,9 +91,7 @@ describe('DatabasesService', () => {
       };
       const mockExisting = { id: 'existing-uuid', databaseName: 'existing_db' };
 
-      mockPrismaService.databaseServer.findUnique.mockResolvedValue(
-        mockServer,
-      );
+      mockPrismaService.databaseServer.findUnique.mockResolvedValue(mockServer);
       mockPrismaService.database.findFirst.mockResolvedValue(mockExisting);
 
       await expect(service.create(createDto)).rejects.toThrow(

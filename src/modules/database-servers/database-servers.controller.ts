@@ -62,10 +62,7 @@ export class DatabaseServersController {
   @ApiOperation({ summary: 'Update a database server' })
   @ApiResponse({ status: 200, description: 'Database server updated' })
   @ApiResponse({ status: 404, description: 'Database server not found' })
-  update(
-    @Param('id') id: string,
-    @Body() updateDto: UpdateDatabaseServerDto,
-  ) {
+  update(@Param('id') id: string, @Body() updateDto: UpdateDatabaseServerDto) {
     return this.databaseServersService.update(id, updateDto);
   }
 

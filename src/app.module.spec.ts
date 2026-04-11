@@ -6,6 +6,8 @@ describe('AppModule', () => {
   let module: TestingModule;
 
   beforeEach(async () => {
+    process.env.ENCRYPTION_SECRET = 'test-secret-key-for-encryption-minimum-32-chars';
+    
     module = await Test.createTestingModule({
       imports: [AppModule],
     })

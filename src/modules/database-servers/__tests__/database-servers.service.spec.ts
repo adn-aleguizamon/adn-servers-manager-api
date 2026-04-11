@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DatabaseServersService } from '../database-servers.service';
 import { PrismaService } from '../../../database/prisma.service';
+import { EncryptionService } from '../../../common/crypto/encryption.service';
 import { NotFoundException } from '@nestjs/common';
 
 describe('DatabaseServersService', () => {
@@ -17,6 +18,13 @@ describe('DatabaseServersService', () => {
     },
   };
 
+  const mockEncryptionService = {
+    encrypt: jest.fn((password: string) => `encrypted_${password}`),
+    decrypt: jest.fn((encrypted: string) => encrypted.replace('encrypted_', '')),
+    hash: jest.fn(),
+    compareHash: jest.fn(),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -24,6 +32,10 @@ describe('DatabaseServersService', () => {
         {
           provide: PrismaService,
           useValue: mockPrismaService,
+        },
+        {
+          provide: EncryptionService,
+          useValue: mockEncryptionService,
         },
       ],
     }).compile();
@@ -55,9 +67,7 @@ describe('DatabaseServersService', () => {
         updatedAt: new Date(),
       };
 
-      mockPrismaService.databaseServer.create.mockResolvedValue(
-        expectedResult,
-      );
+      mockPrismaService.databaseServer.create.mockResolvedValue(expectedResult);
 
       const result = await service.create(createDto);
 
@@ -93,9 +103,7 @@ describe('DatabaseServersService', () => {
         databases: [],
       };
 
-      mockPrismaService.databaseServer.findUnique.mockResolvedValue(
-        mockServer,
-      );
+      mockPrismaService.databaseServer.findUnique.mockResolvedValue(mockServer);
 
       const result = await service.findOne('uuid');
 
@@ -123,9 +131,7 @@ describe('DatabaseServersService', () => {
 
       const updateDto = { name: 'updated-server' };
 
-      mockPrismaService.databaseServer.findUnique.mockResolvedValue(
-        mockServer,
-      );
+      mockPrismaService.databaseServer.findUnique.mockResolvedValue(mockServer);
       mockPrismaService.databaseServer.update.mockResolvedValue({
         ...mockServer,
         ...updateDto,
@@ -147,9 +153,7 @@ describe('DatabaseServersService', () => {
         databases: [],
       };
 
-      mockPrismaService.databaseServer.findUnique.mockResolvedValue(
-        mockServer,
-      );
+      mockPrismaService.databaseServer.findUnique.mockResolvedValue(mockServer);
       mockPrismaService.databaseServer.update.mockResolvedValue({
         ...mockServer,
         deletedAt: new Date(),

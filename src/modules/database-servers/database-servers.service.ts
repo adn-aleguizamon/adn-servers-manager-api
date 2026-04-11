@@ -3,14 +3,20 @@ import { PrismaService } from '../../database/prisma.service';
 import { CreateDatabaseServerDto } from './dto/create-database-server.dto';
 import { UpdateDatabaseServerDto } from './dto/update-database-server.dto';
 import { QueryDatabaseServersDto } from './dto/query-database-servers.dto';
+import { EncryptionService } from '../../common/crypto/encryption.service';
 import * as crypto from 'crypto';
 
 @Injectable()
 export class DatabaseServersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private encryptionService: EncryptionService,
+  ) {}
 
   async create(createDto: CreateDatabaseServerDto, userId?: string) {
-    const encryptedPassword = this.encryptPassword(createDto.password);
+    const encryptedPassword = this.encryptionService.encrypt(
+      createDto.password,
+    );
 
     const apiKey =
       createDto.monitoringMethod === 'passive' ? this.generateApiKey() : null;
@@ -110,9 +116,7 @@ export class DatabaseServersService {
     });
 
     if (!server || server.deletedAt) {
-      throw new NotFoundException(
-        `Database server with ID ${id} not found`,
-      );
+      throw new NotFoundException(`Database server with ID ${id} not found`);
     }
 
     return {
@@ -121,7 +125,11 @@ export class DatabaseServersService {
     };
   }
 
-  async update(id: string, updateDto: UpdateDatabaseServerDto, userId?: string) {
+  async update(
+    id: string,
+    updateDto: UpdateDatabaseServerDto,
+    userId?: string,
+  ) {
     await this.findOne(id);
 
     const data: any = {
@@ -130,7 +138,7 @@ export class DatabaseServersService {
     };
 
     if (updateDto.password) {
-      data.password = this.encryptPassword(updateDto.password);
+      data.password = this.encryptionService.encrypt(updateDto.password);
     }
 
     const updated = await this.prisma.databaseServer.update({
@@ -168,12 +176,16 @@ export class DatabaseServersService {
     };
   }
 
-  private encryptPassword(password: string): string {
-    return Buffer.from(password).toString('base64');
-  }
+  async getDecryptedPassword(id: string): Promise<string> {
+    const server = await this.prisma.databaseServer.findUnique({
+      where: { id },
+    });
 
-  private decryptPassword(encryptedPassword: string): string {
-    return Buffer.from(encryptedPassword, 'base64').toString('utf-8');
+    if (!server) {
+      throw new NotFoundException(`Database server with ID ${id} not found`);
+    }
+
+    return this.encryptionService.decrypt(server.password);
   }
 
   private generateApiKey(): string {

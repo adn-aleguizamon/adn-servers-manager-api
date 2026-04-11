@@ -9,6 +9,7 @@ import netcupConfig from './config/netcup.config';
 import ssoConfig from './config/sso.config';
 import devConfig from './config/dev.config';
 import { PrismaModule } from './database/prisma.module';
+import { CryptoModule } from './common/crypto/crypto.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { NetcupModule } from './modules/netcup/netcup.module';
 import { SnapshotConfigModule } from './modules/snapshot-config/snapshot-config.module';
@@ -44,6 +45,7 @@ import { BullModule } from '@nestjs/bull';
       },
     }),
     PrismaModule,
+    CryptoModule,
     AuthModule,
     NetcupModule,
     SnapshotConfigModule,
