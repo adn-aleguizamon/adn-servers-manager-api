@@ -19,6 +19,7 @@ import { AuditLogInterceptor } from './common/interceptors/audit-log.interceptor
 import { ServersModule } from './modules/servers/servers.module';
 import { MariadbTemplatesModule } from './modules/mariadb-templates/mariadb-templates.module';
 import { ContainerCreationModule } from './modules/container-creation/container-creation.module';
+import { DatabaseServersModule } from './modules/database-servers/database-servers.module';
 import { BullModule } from '@nestjs/bull';
 
 @Module({
@@ -51,6 +52,7 @@ import { BullModule } from '@nestjs/bull';
     ServersModule,
     MariadbTemplatesModule,
     ContainerCreationModule,
+    DatabaseServersModule,
   ],
   providers: [
     {
