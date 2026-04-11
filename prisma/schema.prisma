@@ -12,43 +12,43 @@ datasource db {
 // Cada registro representa un servidor de Netcup
 // configurado para recibir snapshots automáticos.
 model SnapshotConfig {
-  id                String    @id @default(uuid()) @db.Uuid
-  netcupServerId    Int       @unique @map("netcup_server_id")
-  netcupServerName  String    @map("netcup_server_name") @db.VarChar(255)
+  id               String @id @default(uuid()) @db.Uuid
+  netcupServerId   Int    @unique @map("netcup_server_id")
+  netcupServerName String @map("netcup_server_name") @db.VarChar(255)
 
   // Programación
-  schedule          String    @db.VarChar(100)  // Cron expression, ej: "0 2 * * *"
-  timezone          String    @default("America/Caracas") @db.VarChar(50)
+  schedule String @db.VarChar(100) // Cron expression, ej: "0 2 * * *"
+  timezone String @default("America/Caracas") @db.VarChar(50)
 
   // Configuración del snapshot
-  diskName          String?   @map("disk_name") @db.VarChar(50)
-  onlineSnapshot    Boolean   @default(false) @map("online_snapshot")
-  shutdownBefore    Boolean   @default(true) @map("shutdown_before")
-  startupAfter      Boolean   @default(true) @map("startup_after")
+  diskName       String? @map("disk_name") @db.VarChar(50)
+  onlineSnapshot Boolean @default(false) @map("online_snapshot")
+  shutdownBefore Boolean @default(true) @map("shutdown_before")
+  startupAfter   Boolean @default(true) @map("startup_after")
 
   // Retención
-  retentionDays     Int       @default(30) @map("retention_days")
-  maxSnapshots      Int       @default(10) @map("max_snapshots")
+  retentionDays Int @default(30) @map("retention_days")
+  maxSnapshots  Int @default(10) @map("max_snapshots")
 
   // Estado
-  enabled           Boolean   @default(true)
+  enabled Boolean @default(true)
 
   // Descripción opcional
-  description       String?   @db.Text
+  description String? @db.Text
 
   // Auditoría
-  createdBy         String    @map("created_by") @db.VarChar(255)  // email del usuario SSO
-  updatedBy         String?   @map("updated_by") @db.VarChar(255)
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String   @map("created_by") @db.VarChar(255) // email del usuario SSO
+  updatedBy String?  @map("updated_by") @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   // Relaciones
-  executions        SnapshotExecution[]
+  executions SnapshotExecution[]
 
-  @@map("snapshot_configs")
   @@index([netcupServerId], map: "idx_snapshot_configs_server")
   @@index([enabled], map: "idx_snapshot_configs_enabled")
   @@index([schedule], map: "idx_snapshot_configs_schedule")
+  @@map("snapshot_configs")
 }
 
 // ========================================
@@ -58,49 +58,49 @@ model SnapshotConfig {
 // de crear un snapshot automático.
 // Esta tabla es la que el frontend escucha via Realtime.
 model SnapshotExecution {
-  id                String    @id @default(uuid()) @db.Uuid
-  configId          String    @map("config_id") @db.Uuid
-  netcupServerId    Int       @map("netcup_server_id")
+  id             String @id @default(uuid()) @db.Uuid
+  configId       String @map("config_id") @db.Uuid
+  netcupServerId Int    @map("netcup_server_id")
 
   // Identificadores del snapshot en Netcup
-  snapshotName      String?   @map("snapshot_name") @db.VarChar(255)
-  netcupTaskUuid    String?   @map("netcup_task_uuid") @db.VarChar(255)
+  snapshotName   String? @map("snapshot_name") @db.VarChar(255)
+  netcupTaskUuid String? @map("netcup_task_uuid") @db.VarChar(255)
 
   // Estado de la ejecución
-  status            String    @default("PENDING") @db.VarChar(50)
+  status String @default("PENDING") @db.VarChar(50)
   // Valores: PENDING, VALIDATING, SHUTTING_DOWN, CREATING_SNAPSHOT,
   //          WAITING_TASK, STARTING_UP, CLEANING_UP, COMPLETED, FAILED, CANCELLED
 
   // Progreso (0-100)
-  progress          Int       @default(0)
+  progress Int @default(0)
 
   // Resultado
-  errorMessage      String?   @map("error_message") @db.Text
-  snapshotSize      BigInt?   @map("snapshot_size")  // bytes
+  errorMessage String? @map("error_message") @db.Text
+  snapshotSize BigInt? @map("snapshot_size") // bytes
 
   // Flags de lo que ocurrió
-  serverWasShutdown Boolean   @default(false) @map("server_was_shutdown")
-  serverWasStarted  Boolean   @default(false) @map("server_was_started")
-  snapshotsCleaned  Int       @default(0) @map("snapshots_cleaned")
+  serverWasShutdown Boolean @default(false) @map("server_was_shutdown")
+  serverWasStarted  Boolean @default(false) @map("server_was_started")
+  snapshotsCleaned  Int     @default(0) @map("snapshots_cleaned")
 
   // Timestamps del proceso
-  startedAt         DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
-  completedAt       DateTime? @map("completed_at") @db.Timestamptz(6)
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
 
   // Trigger (manual o automático)
-  triggeredBy       String    @default("scheduler") @map("triggered_by") @db.VarChar(50)
+  triggeredBy String @default("scheduler") @map("triggered_by") @db.VarChar(50)
   // Valores: "scheduler", "manual" (futuro)
 
   // Relaciones
-  config            SnapshotConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
-  logs              SnapshotLog[]
+  config SnapshotConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
+  logs   SnapshotLog[]
 
-  @@map("snapshot_executions")
   @@index([configId], map: "idx_executions_config")
   @@index([netcupServerId], map: "idx_executions_server")
   @@index([status], map: "idx_executions_status")
   @@index([startedAt(sort: Desc)], map: "idx_executions_started")
   @@index([configId, startedAt(sort: Desc)], map: "idx_executions_config_started")
+  @@map("snapshot_executions")
 }
 
 // ========================================
@@ -109,29 +109,29 @@ model SnapshotExecution {
 // Registro detallado paso a paso de cada ejecución.
 // Permite reconstruir exactamente qué pasó en cada intento.
 model SnapshotLog {
-  id              String    @id @default(uuid()) @db.Uuid
-  executionId     String    @map("execution_id") @db.Uuid
+  id          String @id @default(uuid()) @db.Uuid
+  executionId String @map("execution_id") @db.Uuid
 
   // Nivel del log
-  level           String    @default("info") @db.VarChar(20)
+  level String @default("info") @db.VarChar(20)
   // Valores: "info", "warn", "error", "debug"
 
   // Mensaje
-  message         String    @db.Text
+  message String @db.Text
 
   // Metadata adicional (JSON libre)
-  metadata        Json?     @db.JsonB
+  metadata Json? @db.JsonB
 
   // Timestamp
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   // Relaciones
-  execution       SnapshotExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  execution SnapshotExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
 
-  @@map("snapshot_logs")
   @@index([executionId], map: "idx_logs_execution")
   @@index([executionId, createdAt], map: "idx_logs_execution_time")
   @@index([level], map: "idx_logs_level")
+  @@map("snapshot_logs")
 }
 
 // ========================================
@@ -139,39 +139,39 @@ model SnapshotLog {
 // ========================================
 // Registra todas las acciones del usuario y del sistema.
 model AuditLog {
-  id              String    @id @default(uuid()) @db.Uuid
+  id String @id @default(uuid()) @db.Uuid
 
   // Quién realizó la acción
-  userEmail       String?   @map("user_email") @db.VarChar(255)
-  userId          String?   @map("user_id") @db.VarChar(255)  // ID del usuario en SSO
+  userEmail String? @map("user_email") @db.VarChar(255)
+  userId    String? @map("user_id") @db.VarChar(255) // ID del usuario en SSO
 
   // Qué acción se realizó
-  action          String    @db.VarChar(100)
+  action String @db.VarChar(100)
   // Ejemplos: "config.created", "config.updated", "config.deleted",
   //           "config.enabled", "config.disabled",
   //           "execution.started", "execution.completed", "execution.failed",
   //           "netcup.auth.connected", "netcup.auth.revoked"
 
   // Sobre qué entidad
-  entityType      String?   @map("entity_type") @db.VarChar(100)
+  entityType String? @map("entity_type") @db.VarChar(100)
   // Valores: "snapshot_config", "snapshot_execution", "netcup_auth"
-  entityId        String?   @map("entity_id") @db.VarChar(255)
+  entityId   String? @map("entity_id") @db.VarChar(255)
 
   // Detalle de los cambios (antes/después para updates)
-  changes         Json      @default("{}") @db.JsonB
+  changes Json @default("{}") @db.JsonB
 
   // Contexto de la petición
-  ipAddress       String?   @map("ip_address") @db.VarChar(45)
-  userAgent       String?   @map("user_agent") @db.Text
+  ipAddress String? @map("ip_address") @db.VarChar(45)
+  userAgent String? @map("user_agent") @db.Text
 
   // Timestamp
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  @@map("audit_logs")
   @@index([userEmail, createdAt(sort: Desc)], map: "idx_audit_user")
   @@index([action], map: "idx_audit_action")
   @@index([entityType, entityId], map: "idx_audit_entity")
   @@index([createdAt(sort: Desc)], map: "idx_audit_created")
+  @@map("audit_logs")
 }
 
 // ========================================
@@ -180,24 +180,24 @@ model AuditLog {
 // Almacena los tokens OAuth para conectarse a la API de Netcup.
 // Solo debe haber un registro activo a la vez (singleton).
 model NetcupOAuthToken {
-  id              String    @id @default(uuid()) @db.Uuid
+  id String @id @default(uuid()) @db.Uuid
 
-  accessToken     String    @map("access_token") @db.Text
-  refreshToken    String    @map("refresh_token") @db.Text
-  tokenType       String    @default("Bearer") @map("token_type") @db.VarChar(50)
-  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(6)
-  scope           String?   @db.Text
+  accessToken  String   @map("access_token") @db.Text
+  refreshToken String   @map("refresh_token") @db.Text
+  tokenType    String   @default("Bearer") @map("token_type") @db.VarChar(50)
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
+  scope        String?  @db.Text
 
   // Estado
-  isActive        Boolean   @default(true) @map("is_active")
+  isActive Boolean @default(true) @map("is_active")
 
   // Auditoría
-  createdBy       String    @map("created_by") @db.VarChar(255)
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy String   @map("created_by") @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@map("netcup_oauth_tokens")
   @@index([isActive], map: "idx_netcup_tokens_active")
+  @@map("netcup_oauth_tokens")
 }
 
 // ========================================
@@ -206,42 +206,42 @@ model NetcupOAuthToken {
 // Tabla genérica para gestionar servidores de diferentes tipos
 // (Linux, Windows, Docker, etc.) para reutilización en futuros workflows
 model Server {
-  id                String    @id @default(uuid()) @db.Uuid
-  name              String    @db.VarChar(255)
-  description       String?   @db.Text
-  type              String    @db.VarChar(50)  // 'linux', 'windows', 'docker', etc.
-  ipAddress         String    @map("ip_address") @db.VarChar(45)
-  
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String  @db.VarChar(255)
+  description String? @db.Text
+  type        String  @db.VarChar(50) // 'linux', 'windows', 'docker', etc.
+  ipAddress   String  @map("ip_address") @db.VarChar(45)
+
   // Campos opcionales para diferentes tipos de servidores
-  agentPort         Int?      @map("agent_port")
-  agentApiKey       String?   @map("agent_api_key") @db.VarChar(255)
-  sshPort           Int?      @map("ssh_port")
-  sshUser           String?   @map("ssh_user") @db.VarChar(100)
-  
+  agentPort   Int?    @map("agent_port")
+  agentApiKey String? @map("agent_api_key") @db.VarChar(255)
+  sshPort     Int?    @map("ssh_port")
+  sshUser     String? @map("ssh_user") @db.VarChar(100)
+
   // Campos específicos para Docker (opcionales)
-  dockerDataPath    String?   @map("docker_data_path") @db.VarChar(500)
-  templatePath      String?   @map("template_path") @db.VarChar(500)
-  
+  dockerDataPath String? @map("docker_data_path") @db.VarChar(500)
+  templatePath   String? @map("template_path") @db.VarChar(500)
+
   // Metadata flexible para extensibilidad
-  metadata          Json?     @db.JsonB
-  
+  metadata Json? @db.JsonB
+
   // Estado general
-  status            String    @default("active") @db.VarChar(50)
-  lastPingAt        DateTime? @map("last_ping_at") @db.Timestamptz(6)
-  enabled           Boolean   @default(true)
-  
+  status     String    @default("active") @db.VarChar(50)
+  lastPingAt DateTime? @map("last_ping_at") @db.Timestamptz(6)
+  enabled    Boolean   @default(true)
+
   // Auditoría
-  createdBy         String    @map("created_by") @db.VarChar(255)
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  
+  createdBy String   @map("created_by") @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
   // Relaciones
-  containers        MariaDBContainer[]
-  jobs              ContainerCreationJob[]
-  
-  @@map("servers")
+  containers MariaDBContainer[]
+  jobs       ContainerCreationJob[]
+
   @@index([type, status, enabled])
   @@index([ipAddress])
+  @@map("servers")
 }
 
 // ========================================
@@ -249,20 +249,20 @@ model Server {
 // ========================================
 // Almacena plantillas de archivos my.cnf para contenedores MariaDB
 model MariaDBConfigTemplate {
-  id                    String    @id @default(uuid()) @db.Uuid
-  name                  String    @db.VarChar(255)
-  description           String?   @db.Text
-  configContent         String    @map("config_content") @db.Text
-  innodbBufferPoolSize  String    @map("innodb_buffer_pool_size") @db.VarChar(50)
-  isDefault             Boolean   @default(false) @map("is_default")
-  createdBy             String    @map("created_by") @db.VarChar(255)
-  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  
-  containers            MariaDBContainer[]
-  
-  @@map("mariadb_config_templates")
+  id                   String   @id @default(uuid()) @db.Uuid
+  name                 String   @db.VarChar(255)
+  description          String?  @db.Text
+  configContent        String   @map("config_content") @db.Text
+  innodbBufferPoolSize String   @map("innodb_buffer_pool_size") @db.VarChar(50)
+  isDefault            Boolean  @default(false) @map("is_default")
+  createdBy            String   @map("created_by") @db.VarChar(255)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  containers MariaDBContainer[]
+
   @@index([isDefault])
+  @@map("mariadb_config_templates")
 }
 
 // ========================================
@@ -270,43 +270,43 @@ model MariaDBConfigTemplate {
 // ========================================
 // Registro de contenedores MariaDB creados o sincronizados
 model MariaDBContainer {
-  id                    String    @id @default(uuid()) @db.Uuid
-  serverId              String    @map("server_id") @db.Uuid
-  jobId                 String?   @map("job_id") @db.Uuid
-  templateId            String    @map("template_id") @db.Uuid
-  
-  clientName            String    @map("client_name") @db.VarChar(255)
-  slug                  String    @db.VarChar(255)
-  port                  Int
-  
-  containerName         String    @map("container_name") @db.VarChar(255)
-  volumeName            String    @map("volume_name") @db.VarChar(255)
-  networkName           String    @map("network_name") @db.VarChar(255)
-  
-  innodbBufferPoolSize  String    @map("innodb_buffer_pool_size") @db.VarChar(50)
-  memoryLimit           String    @map("memory_limit") @db.VarChar(50)
-  
-  mysqlRootPassword     String    @map("mysql_root_password") @db.VarChar(255)
-  mysqlDatabase         String    @default("sistemasadn") @map("mysql_database") @db.VarChar(255)
-  mysqlUser             String    @default("sistemas") @map("mysql_user") @db.VarChar(255)
-  mysqlPassword         String    @default("adn") @map("mysql_password") @db.VarChar(255)
-  
-  status                String    @default("pending") @db.VarChar(50)
-  mariadbStatus         String    @default("unknown") @map("mariadb_status") @db.VarChar(50)
-  errorMessage          String?   @map("error_message") @db.Text
-  
-  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  
-  server                Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  job                   ContainerCreationJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
-  template              MariaDBConfigTemplate @relation(fields: [templateId], references: [id])
-  
-  @@map("mariadb_containers")
+  id         String  @id @default(uuid()) @db.Uuid
+  serverId   String  @map("server_id") @db.Uuid
+  jobId      String? @map("job_id") @db.Uuid
+  templateId String  @map("template_id") @db.Uuid
+
+  clientName String @map("client_name") @db.VarChar(255)
+  slug       String @db.VarChar(255)
+  port       Int
+
+  containerName String @map("container_name") @db.VarChar(255)
+  volumeName    String @map("volume_name") @db.VarChar(255)
+  networkName   String @map("network_name") @db.VarChar(255)
+
+  innodbBufferPoolSize String @map("innodb_buffer_pool_size") @db.VarChar(50)
+  memoryLimit          String @map("memory_limit") @db.VarChar(50)
+
+  mysqlRootPassword String @map("mysql_root_password") @db.VarChar(255)
+  mysqlDatabase     String @default("sistemasadn") @map("mysql_database") @db.VarChar(255)
+  mysqlUser         String @default("sistemas") @map("mysql_user") @db.VarChar(255)
+  mysqlPassword     String @default("adn") @map("mysql_password") @db.VarChar(255)
+
+  status        String  @default("pending") @db.VarChar(50)
+  mariadbStatus String  @default("unknown") @map("mariadb_status") @db.VarChar(50)
+  errorMessage  String? @map("error_message") @db.Text
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  server   Server                @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  job      ContainerCreationJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  template MariaDBConfigTemplate @relation(fields: [templateId], references: [id])
+
   @@unique([serverId, port])
   @@unique([serverId, slug])
   @@index([serverId, status])
   @@index([jobId])
+  @@map("mariadb_containers")
 }
 
 // ========================================
@@ -314,33 +314,33 @@ model MariaDBContainer {
 // ========================================
 // Registro de trabajos de creación de contenedores en lote
 model ContainerCreationJob {
-  id                String    @id @default(uuid()) @db.Uuid
-  serverId          String    @map("server_id") @db.Uuid
-  
-  totalContainers   Int       @default(0) @map("total_containers")
-  createdCount      Int       @default(0) @map("created_count")
-  failedCount       Int       @default(0) @map("failed_count")
-  skippedCount      Int       @default(0) @map("skipped_count")
-  
-  status            String    @default("pending") @db.VarChar(50)
-  progress          Int       @default(0)
-  
-  notifyEmail       String?   @map("notify_email") @db.VarChar(255)
-  emailSent         Boolean   @default(false) @map("email_sent")
-  
-  startedAt         DateTime? @map("started_at") @db.Timestamptz(6)
-  completedAt       DateTime? @map("completed_at") @db.Timestamptz(6)
-  
-  createdBy         String    @map("created_by") @db.VarChar(255)
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  
-  server            Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  containers        MariaDBContainer[]
-  logs              ContainerCreationLog[]
-  
-  @@map("container_creation_jobs")
+  id       String @id @default(uuid()) @db.Uuid
+  serverId String @map("server_id") @db.Uuid
+
+  totalContainers Int @default(0) @map("total_containers")
+  createdCount    Int @default(0) @map("created_count")
+  failedCount     Int @default(0) @map("failed_count")
+  skippedCount    Int @default(0) @map("skipped_count")
+
+  status   String @default("pending") @db.VarChar(50)
+  progress Int    @default(0)
+
+  notifyEmail String? @map("notify_email") @db.VarChar(255)
+  emailSent   Boolean @default(false) @map("email_sent")
+
+  startedAt   DateTime? @map("started_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  createdBy String   @map("created_by") @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  server     Server                 @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  containers MariaDBContainer[]
+  logs       ContainerCreationLog[]
+
   @@index([serverId, status])
   @@index([createdAt(sort: Desc)])
+  @@map("container_creation_jobs")
 }
 
 // ========================================
@@ -348,18 +348,234 @@ model ContainerCreationJob {
 // ========================================
 // Registro detallado de logs de cada job de creación
 model ContainerCreationLog {
-  id              String    @id @default(uuid()) @db.Uuid
-  jobId           String    @map("job_id") @db.Uuid
-  containerId     String?   @map("container_id") @db.Uuid
-  
-  level           String    @default("info") @db.VarChar(20)
-  message         String    @db.Text
-  metadata        Json?     @db.JsonB
-  
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  
-  job             ContainerCreationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  
-  @@map("container_creation_logs")
+  id          String  @id @default(uuid()) @db.Uuid
+  jobId       String  @map("job_id") @db.Uuid
+  containerId String? @map("container_id") @db.Uuid
+
+  level    String @default("info") @db.VarChar(20)
+  message  String @db.Text
+  metadata Json?  @db.JsonB
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  job ContainerCreationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
   @@index([jobId, createdAt])
+  @@map("container_creation_logs")
+}
+
+// ========================================
+// Monitoreo de Bases de Datos
+// ========================================
+// Servidores de bases de datos monitoreados
+model DatabaseServer {
+  id                String    @id @default(uuid()) @db.Uuid
+  name              String    @db.VarChar(255)
+  description       String?   @db.Text
+  engine            String    @db.VarChar(50)
+  host              String    @db.VarChar(255)
+  port              Int
+  username          String    @db.VarChar(255)
+  password          String    @db.Text
+  sslEnabled        Boolean   @default(false) @map("ssl_enabled")
+  sslCert           String?   @map("ssl_cert") @db.Text
+  sslKey            String?   @map("ssl_key") @db.Text
+  sslCa             String?   @map("ssl_ca") @db.Text
+  containerId       String?   @map("container_id") @db.Uuid
+  monitoringEnabled Boolean   @default(true) @map("monitoring_enabled")
+  backupEnabled     Boolean   @default(true) @map("backup_enabled")
+  monitoringMethod  String    @default("passive") @map("monitoring_method") @db.VarChar(50)
+  apiKey            String?   @map("api_key") @db.VarChar(255)
+  metadata          Json?
+  status            String    @default("active") @db.VarChar(50)
+  lastCheckAt       DateTime? @map("last_check_at") @db.Timestamptz(6)
+  lastCheckStatus   String?   @map("last_check_status") @db.VarChar(50)
+  createdBy         String?   @map("created_by") @db.VarChar(255)
+  updatedBy         String?   @map("updated_by") @db.VarChar(255)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  databases Database[]
+
+  @@index([containerId])
+  @@index([status])
+  @@index([engine])
+  @@index([monitoringEnabled])
+  @@index([deletedAt])
+  @@map("database_servers")
+}
+
+// Bases de datos individuales en un servidor
+model Database {
+  id                  String    @id @default(uuid()) @db.Uuid
+  serverId            String    @map("server_id") @db.Uuid
+  databaseName        String    @map("database_name") @db.VarChar(255)
+  owner               String?   @db.VarChar(255)
+  description         String?   @db.Text
+  charset             String?   @db.VarChar(50)
+  collation           String?   @db.VarChar(50)
+  sizeBytes           BigInt?   @map("size_bytes")
+  tableCount          Int?      @map("table_count")
+  monitoringEnabled   Boolean   @default(true) @map("monitoring_enabled")
+  backupEnabled       Boolean   @default(true) @map("backup_enabled")
+  backupSchedule      String?   @map("backup_schedule") @db.VarChar(50)
+  backupRetentionDays Int?      @default(30) @map("backup_retention_days")
+  priority            String    @default("normal") @db.VarChar(50)
+  tags                String[]
+  metadata            Json?
+  status              String    @default("active") @db.VarChar(50)
+  healthStatus        String?   @map("health_status") @db.VarChar(50)
+  lastBackupAt        DateTime? @map("last_backup_at") @db.Timestamptz(6)
+  lastHealthCheckAt   DateTime? @map("last_health_check_at") @db.Timestamptz(6)
+  createdBy           String?   @map("created_by") @db.VarChar(255)
+  updatedBy           String?   @map("updated_by") @db.VarChar(255)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  server           DatabaseServer    @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  inventoryDetails InventoryDetail[]
+  backupLogs       BackupLog[]
+  healthLogs       HealthLog[]
+
+  @@unique([serverId, databaseName])
+  @@index([serverId])
+  @@index([serverId, status])
+  @@index([monitoringEnabled, backupEnabled])
+  @@index([healthStatus])
+  @@index([deletedAt])
+  @@index([priority])
+  @@map("databases")
+}
+
+// Ciclos de inventario diario
+model InventoryCycle {
+  id                    String    @id @default(uuid()) @db.Uuid
+  inventoryDate         DateTime  @unique @map("inventory_date") @db.Date
+  status                String    @default("pending") @db.VarChar(50)
+  totalDatabases        Int       @default(0) @map("total_databases")
+  backupsExpected       Int       @default(0) @map("backups_expected")
+  backupsCompleted      Int       @default(0) @map("backups_completed")
+  backupsFailed         Int       @default(0) @map("backups_failed")
+  backupsMissing        Int       @default(0) @map("backups_missing")
+  healthChecksExpected  Int       @default(0) @map("health_checks_expected")
+  healthChecksCompleted Int       @default(0) @map("health_checks_completed")
+  healthChecksFailed    Int       @default(0) @map("health_checks_failed")
+  healthChecksMissing   Int       @default(0) @map("health_checks_missing")
+  criticalIssuesCount   Int       @default(0) @map("critical_issues_count")
+  warningsCount         Int       @default(0) @map("warnings_count")
+  startedAt             DateTime? @map("started_at") @db.Timestamptz(6)
+  completedAt           DateTime? @map("completed_at") @db.Timestamptz(6)
+  triggeredBy           String    @default("scheduler") @map("triggered_by") @db.VarChar(50)
+  triggeredByUser       String?   @map("triggered_by_user") @db.VarChar(255)
+  summary               Json?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  details InventoryDetail[]
+
+  @@index([inventoryDate(sort: Desc)])
+  @@index([status])
+  @@map("inventory_cycles")
+}
+
+// Detalles de inventario por base de datos
+model InventoryDetail {
+  id                String    @id @default(uuid()) @db.Uuid
+  cycleId           String    @map("cycle_id") @db.Uuid
+  databaseId        String    @map("database_id") @db.Uuid
+  backupStatus      String    @map("backup_status") @db.VarChar(50)
+  backupLogId       String?   @map("backup_log_id") @db.Uuid
+  backupExecutedAt  DateTime? @map("backup_executed_at") @db.Timestamptz(6)
+  backupSize        BigInt?   @map("backup_size")
+  backupError       String?   @map("backup_error") @db.Text
+  healthStatus      String    @map("health_status") @db.VarChar(50)
+  healthLogId       String?   @map("health_log_id") @db.Uuid
+  healthExecutedAt  DateTime? @map("health_executed_at") @db.Timestamptz(6)
+  healthIssuesCount Int?      @map("health_issues_count")
+  healthIssues      Json?     @map("health_issues")
+  healthError       String?   @map("health_error") @db.Text
+  requiresAttention Boolean   @default(false) @map("requires_attention")
+  isCritical        Boolean   @default(false) @map("is_critical")
+  metadata          Json?
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  cycle    InventoryCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  database Database       @relation(fields: [databaseId], references: [id], onDelete: Cascade)
+
+  @@unique([cycleId, databaseId])
+  @@index([cycleId])
+  @@index([databaseId])
+  @@index([backupStatus])
+  @@index([healthStatus])
+  @@index([requiresAttention])
+  @@index([isCritical])
+  @@map("inventory_details")
+}
+
+// Logs de respaldos
+model BackupLog {
+  id               String    @id @default(uuid()) @db.Uuid
+  databaseId       String    @map("database_id") @db.Uuid
+  serverId         String    @map("server_id") @db.Uuid
+  backupType       String    @map("backup_type") @db.VarChar(50)
+  status           String    @db.VarChar(50)
+  startedAt        DateTime  @map("started_at") @db.Timestamptz(6)
+  completedAt      DateTime? @map("completed_at") @db.Timestamptz(6)
+  duration         Int?
+  backupSize       BigInt?   @map("backup_size")
+  backupPath       String?   @map("backup_path") @db.Text
+  compressionRatio Float?    @map("compression_ratio")
+  errorMessage     String?   @map("error_message") @db.Text
+  errorCode        String?   @map("error_code") @db.VarChar(50)
+  errorDetails     Json?     @map("error_details")
+  source           String    @db.VarChar(50)
+  containerId      String?   @map("container_id") @db.Uuid
+  metadata         Json?
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  database Database @relation(fields: [databaseId], references: [id], onDelete: Cascade)
+
+  @@index([databaseId, startedAt(sort: Desc)])
+  @@index([serverId, startedAt(sort: Desc)])
+  @@index([status])
+  @@index([startedAt(sort: Desc)])
+  @@index([source])
+  @@map("backup_logs")
+}
+
+// Logs de chequeos de salud
+model HealthLog {
+  id                 String   @id @default(uuid()) @db.Uuid
+  databaseId         String   @map("database_id") @db.Uuid
+  serverId           String   @map("server_id") @db.Uuid
+  status             String   @db.VarChar(50)
+  checkedAt          DateTime @map("checked_at") @db.Timestamptz(6)
+  duration           Int?
+  tablesChecked      Int?     @map("tables_checked")
+  tablesOk           Int?     @map("tables_ok")
+  tablesWithWarnings Int?     @map("tables_with_warnings")
+  tablesWithErrors   Int?     @map("tables_with_errors")
+  tablesRepaired     Int?     @map("tables_repaired")
+  issues             Json?
+  connectionTime     Int?     @map("connection_time")
+  queryTime          Int?     @map("query_time")
+  errorMessage       String?  @map("error_message") @db.Text
+  errorCode          String?  @map("error_code") @db.VarChar(50)
+  errorDetails       Json?    @map("error_details")
+  source             String   @db.VarChar(50)
+  containerId        String?  @map("container_id") @db.Uuid
+  metadata           Json?
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  database Database @relation(fields: [databaseId], references: [id], onDelete: Cascade)
+
+  @@index([databaseId, checkedAt(sort: Desc)])
+  @@index([serverId, checkedAt(sort: Desc)])
+  @@index([status])
+  @@index([checkedAt(sort: Desc)])
+  @@index([source])
+  @@map("health_logs")
 }
