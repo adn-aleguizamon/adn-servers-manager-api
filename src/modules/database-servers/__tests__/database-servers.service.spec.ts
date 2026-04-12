@@ -20,7 +20,9 @@ describe('DatabaseServersService', () => {
 
   const mockEncryptionService = {
     encrypt: jest.fn((password: string) => `encrypted_${password}`),
-    decrypt: jest.fn((encrypted: string) => encrypted.replace('encrypted_', '')),
+    decrypt: jest.fn((encrypted: string) =>
+      encrypted.replace('encrypted_', ''),
+    ),
     hash: jest.fn(),
     compareHash: jest.fn(),
   };
@@ -212,7 +214,9 @@ describe('DatabaseServersService', () => {
       mockPrismaService.databaseServer.findUnique.mockResolvedValue(mockServer);
       mockEncryptionService.decrypt.mockReturnValue('password');
 
-      await expect(service.testConnection('uuid')).rejects.toThrow('Unsupported database engine');
+      await expect(service.testConnection('uuid')).rejects.toThrow(
+        'Unsupported database engine',
+      );
     });
   });
 });

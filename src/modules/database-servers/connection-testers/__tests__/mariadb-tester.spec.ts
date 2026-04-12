@@ -13,7 +13,7 @@ describe('MariaDBTester', () => {
         'invalid-host-that-does-not-exist',
         3306,
         'root',
-        'password'
+        'password',
       );
 
       expect(result.success).toBe(false);
@@ -25,7 +25,7 @@ describe('MariaDBTester', () => {
         'localhost',
         9999,
         'root',
-        'password'
+        'password',
       );
 
       expect(result.success).toBe(false);
@@ -37,7 +37,7 @@ describe('MariaDBTester', () => {
         'localhost',
         3306,
         'root',
-        'testpassword'
+        'testpassword',
       );
 
       expect(result.success).toBe(true);

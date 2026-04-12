@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateDatabaseServerDto } from './dto/create-database-server.dto';
 import { UpdateDatabaseServerDto } from './dto/update-database-server.dto';
@@ -202,7 +206,7 @@ export class DatabaseServersService {
           server.username,
           password,
           server.sslEnabled,
-          sslConfig
+          sslConfig,
         );
         break;
 
@@ -213,7 +217,7 @@ export class DatabaseServersService {
           server.username,
           password,
           server.sslEnabled,
-          sslConfig
+          sslConfig,
         );
         break;
 
@@ -224,12 +228,14 @@ export class DatabaseServersService {
           server.username,
           password,
           server.sslEnabled,
-          sslConfig
+          sslConfig,
         );
         break;
 
       default:
-        throw new BadRequestException(`Unsupported database engine: ${server.engine}`);
+        throw new BadRequestException(
+          `Unsupported database engine: ${server.engine}`,
+        );
     }
 
     await this.prisma.databaseServer.update({

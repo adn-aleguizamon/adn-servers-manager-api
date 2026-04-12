@@ -22,6 +22,7 @@ import { MariadbTemplatesModule } from './modules/mariadb-templates/mariadb-temp
 import { ContainerCreationModule } from './modules/container-creation/container-creation.module';
 import { DatabaseServersModule } from './modules/database-servers/database-servers.module';
 import { DatabasesModule } from './modules/databases/databases.module';
+import { AlertsModule } from './modules/alerts/alerts.module';
 import { BullModule } from '@nestjs/bull';
 
 @Module({
@@ -57,6 +58,7 @@ import { BullModule } from '@nestjs/bull';
     ContainerCreationModule,
     DatabaseServersModule,
     DatabasesModule,
+    AlertsModule,
   ],
   providers: [
     {

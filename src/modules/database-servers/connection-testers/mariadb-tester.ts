@@ -18,7 +18,7 @@ export class MariaDBTester {
     username: string,
     password: string,
     sslEnabled: boolean = false,
-    sslConfig?: any
+    sslConfig?: any,
   ): Promise<ConnectionTestResult> {
     const startTime = Date.now();
     let connection: mysql.Connection | null = null;
@@ -52,7 +52,9 @@ export class MariaDBTester {
 
       await connection.end();
 
-      this.logger.log(`MariaDB connection successful: ${version} (${latency}ms)`);
+      this.logger.log(
+        `MariaDB connection successful: ${version} (${latency}ms)`,
+      );
 
       return {
         success: true,
@@ -68,8 +70,7 @@ export class MariaDBTester {
       if (connection) {
         try {
           await connection.end();
-        } catch (closeError) {
-        }
+        } catch (closeError) {}
       }
 
       return {

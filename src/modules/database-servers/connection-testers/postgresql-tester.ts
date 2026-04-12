@@ -11,7 +11,7 @@ export class PostgreSQLTester {
     username: string,
     password: string,
     sslEnabled: boolean = false,
-    sslConfig?: any
+    sslConfig?: any,
   ): Promise<ConnectionTestResult> {
     const startTime = Date.now();
     let client: Client | null = null;
@@ -47,7 +47,9 @@ export class PostgreSQLTester {
 
       await client.end();
 
-      this.logger.log(`PostgreSQL connection successful: ${version} (${latency}ms)`);
+      this.logger.log(
+        `PostgreSQL connection successful: ${version} (${latency}ms)`,
+      );
 
       return {
         success: true,
@@ -63,8 +65,7 @@ export class PostgreSQLTester {
       if (client) {
         try {
           await client.end();
-        } catch (closeError) {
-        }
+        } catch (closeError) {}
       }
 
       return {

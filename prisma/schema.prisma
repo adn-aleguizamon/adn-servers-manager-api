@@ -397,6 +397,7 @@ model DatabaseServer {
   deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   databases Database[]
+  alerts    Alert[]
 
   @@index([containerId])
   @@index([status])
@@ -438,6 +439,7 @@ model Database {
   inventoryDetails InventoryDetail[]
   backupLogs       BackupLog[]
   healthLogs       HealthLog[]
+  alerts           Alert[]
 
   @@unique([serverId, databaseName])
   @@index([serverId])
@@ -474,6 +476,7 @@ model InventoryCycle {
   updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   details InventoryDetail[]
+  alerts  Alert[]
 
   @@index([inventoryDate(sort: Desc)])
   @@index([status])
@@ -578,4 +581,34 @@ model HealthLog {
   @@index([checkedAt(sort: Desc)])
   @@index([source])
   @@map("health_logs")
+}
+
+// Alertas
+model Alert {
+  id         String    @id @default(uuid()) @db.Uuid
+  type       String    @db.VarChar(50)
+  severity   String    @db.VarChar(50)
+  title      String    @db.VarChar(255)
+  message    String    @db.Text
+  databaseId String?   @map("database_id") @db.Uuid
+  serverId   String?   @map("server_id") @db.Uuid
+  cycleId    String?   @map("cycle_id") @db.Uuid
+  metadata   Json?
+  status     String    @default("active") @db.VarChar(50)
+  viewedAt   DateTime? @map("viewed_at") @db.Timestamptz(6)
+  viewedBy   String?   @map("viewed_by") @db.VarChar(255)
+  resolvedAt DateTime? @map("resolved_at") @db.Timestamptz(6)
+  resolvedBy String?   @map("resolved_by") @db.VarChar(255)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  database Database?       @relation(fields: [databaseId], references: [id], onDelete: Cascade)
+  server   DatabaseServer? @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  cycle    InventoryCycle? @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+
+  @@index([type])
+  @@index([severity])
+  @@index([status])
+  @@index([databaseId])
+  @@index([createdAt(sort: Desc)])
+  @@map("alerts")
 }

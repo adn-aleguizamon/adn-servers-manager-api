@@ -13,7 +13,7 @@ describe('PostgreSQLTester', () => {
         'invalid-host-that-does-not-exist',
         5432,
         'postgres',
-        'password'
+        'password',
       );
 
       expect(result.success).toBe(false);
@@ -25,7 +25,7 @@ describe('PostgreSQLTester', () => {
         'localhost',
         9999,
         'postgres',
-        'password'
+        'password',
       );
 
       expect(result.success).toBe(false);
@@ -37,7 +37,7 @@ describe('PostgreSQLTester', () => {
         'localhost',
         5432,
         'postgres',
-        'testpassword'
+        'testpassword',
       );
 
       expect(result.success).toBe(true);
