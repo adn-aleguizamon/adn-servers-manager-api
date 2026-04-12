@@ -25,6 +25,7 @@ import { DatabasesModule } from './modules/databases/databases.module';
 import { AlertsModule } from './modules/alerts/alerts.module';
 import { DatabaseSyncModule } from './modules/database-sync/database-sync.module';
 import { BackupLogsModule } from './modules/backup-logs/backup-logs.module';
+import { HealthLogsModule } from './modules/health-logs/health-logs.module';
 import { BullModule } from '@nestjs/bull';
 
 @Module({
@@ -63,6 +64,7 @@ import { BullModule } from '@nestjs/bull';
     AlertsModule,
     DatabaseSyncModule,
     BackupLogsModule,
+    HealthLogsModule,
   ],
   providers: [
     {
