@@ -1,13 +1,21 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateDatabaseServerDto } from './dto/create-database-server.dto';
 import { UpdateDatabaseServerDto } from './dto/update-database-server.dto';
 import { QueryDatabaseServersDto } from './dto/query-database-servers.dto';
 import { EncryptionService } from '../../common/crypto/encryption.service';
+import { MariaDBTester } from './connection-testers/mariadb-tester';
+import { MySQLTester } from './connection-testers/mysql-tester';
+import { PostgreSQLTester } from './connection-testers/postgresql-tester';
+import { ConnectionTestResult } from './connection-testers/mariadb-tester';
 import * as crypto from 'crypto';
 
 @Injectable()
 export class DatabaseServersService {
+  private readonly mariadbTester = new MariaDBTester();
+  private readonly mysqlTester = new MySQLTester();
+  private readonly postgresqlTester = new PostgreSQLTester();
+
   constructor(
     private prisma: PrismaService,
     private encryptionService: EncryptionService,
@@ -164,16 +172,75 @@ export class DatabaseServersService {
     });
   }
 
-  async testConnection(
-    id: string,
-  ): Promise<{ success: boolean; message: string; latency?: number }> {
-    await this.findOne(id);
+  async testConnection(id: string): Promise<ConnectionTestResult> {
+    const server = await this.prisma.databaseServer.findUnique({
+      where: { id },
+    });
 
-    return {
-      success: true,
-      message: 'Connection successful',
-      latency: 45,
-    };
+    if (!server || server.deletedAt) {
+      throw new NotFoundException(`Database server with ID ${id} not found`);
+    }
+
+    const password = this.encryptionService.decrypt(server.password);
+
+    let sslConfig = null;
+    if (server.sslEnabled) {
+      sslConfig = {
+        ca: server.sslCa,
+        cert: server.sslCert,
+        key: server.sslKey,
+      };
+    }
+
+    let result: ConnectionTestResult;
+
+    switch (server.engine.toLowerCase()) {
+      case 'mariadb':
+        result = await this.mariadbTester.testConnection(
+          server.host,
+          server.port,
+          server.username,
+          password,
+          server.sslEnabled,
+          sslConfig
+        );
+        break;
+
+      case 'mysql':
+        result = await this.mysqlTester.testConnection(
+          server.host,
+          server.port,
+          server.username,
+          password,
+          server.sslEnabled,
+          sslConfig
+        );
+        break;
+
+      case 'postgresql':
+        result = await this.postgresqlTester.testConnection(
+          server.host,
+          server.port,
+          server.username,
+          password,
+          server.sslEnabled,
+          sslConfig
+        );
+        break;
+
+      default:
+        throw new BadRequestException(`Unsupported database engine: ${server.engine}`);
+    }
+
+    await this.prisma.databaseServer.update({
+      where: { id },
+      data: {
+        lastCheckAt: new Date(),
+        lastCheckStatus: result.success ? 'success' : 'failed',
+      },
+    });
+
+    return result;
   }
 
   async getDecryptedPassword(id: string): Promise<string> {

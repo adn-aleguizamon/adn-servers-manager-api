@@ -171,4 +171,48 @@ describe('DatabaseServersService', () => {
       });
     });
   });
+
+  describe('testConnection', () => {
+    it('should test connection to MariaDB server', async () => {
+      const mockServer = {
+        id: 'uuid',
+        engine: 'mariadb',
+        host: 'localhost',
+        port: 3306,
+        username: 'root',
+        password: 'encrypted_password',
+        sslEnabled: false,
+        deletedAt: null,
+      };
+
+      mockPrismaService.databaseServer.findUnique.mockResolvedValue(mockServer);
+      mockEncryptionService.decrypt.mockReturnValue('plain-password');
+      mockPrismaService.databaseServer.update.mockResolvedValue({});
+
+      const result = await service.testConnection('uuid');
+
+      expect(result).toBeDefined();
+      expect(result.success).toBeDefined();
+      expect(mockPrismaService.databaseServer.update).toHaveBeenCalledWith({
+        where: { id: 'uuid' },
+        data: {
+          lastCheckAt: expect.any(Date),
+          lastCheckStatus: expect.any(String),
+        },
+      });
+    });
+
+    it('should throw error for unsupported engine', async () => {
+      const mockServer = {
+        id: 'uuid',
+        engine: 'mongodb',
+        deletedAt: null,
+      };
+
+      mockPrismaService.databaseServer.findUnique.mockResolvedValue(mockServer);
+      mockEncryptionService.decrypt.mockReturnValue('password');
+
+      await expect(service.testConnection('uuid')).rejects.toThrow('Unsupported database engine');
+    });
+  });
 });
