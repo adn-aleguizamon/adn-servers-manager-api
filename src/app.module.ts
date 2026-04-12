@@ -23,6 +23,7 @@ import { ContainerCreationModule } from './modules/container-creation/container-
 import { DatabaseServersModule } from './modules/database-servers/database-servers.module';
 import { DatabasesModule } from './modules/databases/databases.module';
 import { AlertsModule } from './modules/alerts/alerts.module';
+import { DatabaseSyncModule } from './modules/database-sync/database-sync.module';
 import { BullModule } from '@nestjs/bull';
 
 @Module({
@@ -59,6 +60,7 @@ import { BullModule } from '@nestjs/bull';
     DatabaseServersModule,
     DatabasesModule,
     AlertsModule,
+    DatabaseSyncModule,
   ],
   providers: [
     {
