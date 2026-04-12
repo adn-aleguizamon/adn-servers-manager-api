@@ -119,6 +119,25 @@ export class InventoryService {
     });
   }
 
+  async findByDate(date: string) {
+    const inventoryDate = new Date(date);
+    return this.prisma.inventoryCycle.findUnique({
+      where: { inventoryDate },
+    });
+  }
+
+  async deleteOldInventories(cutoffDate: Date): Promise<number> {
+    const result = await this.prisma.inventoryCycle.deleteMany({
+      where: {
+        inventoryDate: {
+          lt: cutoffDate,
+        },
+      },
+    });
+
+    return result.count;
+  }
+
   private async executeInventory(cycleId: string) {
     this.logger.log(`Starting inventory execution for cycle ${cycleId}`);
 
