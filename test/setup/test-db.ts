@@ -1,13 +1,24 @@
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { Pool } from 'pg';
 
 export async function setupTestDatabase() {
-  const prisma = new PrismaClient({
-    datasources: {
-      db: {
-        url: process.env.TEST_DATABASE_URL || process.env.DATABASE_URL,
-      },
-    },
+  const url = new URL(process.env.DATABASE_URL);
+  const schema = url.searchParams.get('schema') || 'public';
+
+  const cleanUrl = new URL(process.env.DATABASE_URL);
+  cleanUrl.searchParams.delete('schema');
+  const connectionString = cleanUrl.toString();
+
+  const pool = new Pool({ connectionString });
+
+  pool.on('connect', async (client) => {
+    await client.query(`SET search_path TO "${schema}", public`);
   });
+
+  const adapter = new PrismaPg(pool, { schema });
+  const prisma = new PrismaClient({ adapter }) as PrismaClient & { pool: Pool };
+  (prisma as any).pool = pool;
 
   await prisma.$executeRaw`TRUNCATE TABLE alerts CASCADE`;
   await prisma.$executeRaw`TRUNCATE TABLE inventory_details CASCADE`;
@@ -20,7 +31,7 @@ export async function setupTestDatabase() {
   return prisma;
 }
 
-export async function cleanupTestDatabase(prisma: PrismaClient) {
+export async function cleanupTestDatabase(prisma: PrismaClient & { pool?: Pool }) {
   await prisma.$executeRaw`TRUNCATE TABLE alerts CASCADE`;
   await prisma.$executeRaw`TRUNCATE TABLE inventory_details CASCADE`;
   await prisma.$executeRaw`TRUNCATE TABLE inventory_cycles CASCADE`;
@@ -30,4 +41,7 @@ export async function cleanupTestDatabase(prisma: PrismaClient) {
   await prisma.$executeRaw`TRUNCATE TABLE database_servers CASCADE`;
   
   await prisma.$disconnect();
+  if (prisma.pool) {
+    await prisma.pool.end();
+  }
 }

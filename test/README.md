@@ -47,11 +47,27 @@ test/
 
 ## Configuración
 
+### Requisitos Previos
+
+**IMPORTANTE**: Los tests E2E requieren una base de datos PostgreSQL con las migraciones aplicadas.
+
+1. **Crear base de datos de test** (si no existe):
+```bash
+createdb adn_servers_test
+```
+
+2. **Aplicar migraciones**:
+```bash
+# Asegurarse de que DATABASE_URL apunta a la BD de test
+export DATABASE_URL="postgresql://user:password@localhost:5432/adn_servers_test"
+npx prisma migrate deploy
+```
+
 ### Variables de Entorno
 
 ```bash
-# Base de datos de test (opcional, usa DATABASE_URL por defecto)
-TEST_DATABASE_URL="postgresql://user:password@localhost:5432/test_db"
+# Base de datos de test
+DATABASE_URL="postgresql://user:password@localhost:5432/adn_servers_test"
 ```
 
 ### Ejecutar Tests
@@ -87,11 +103,18 @@ Crea datos de prueba básicos (servidor y base de datos de test).
 
 ## Troubleshooting
 
+### Error: relation "alerts" does not exist
+
+Las migraciones de Prisma no están aplicadas. Ejecutar:
+```bash
+npx prisma migrate deploy
+```
+
 ### Error: Cannot find module '@nestjs/event-emitter'
 
 Instalar la dependencia:
 ```bash
-npm install @nestjs/event-emitter
+npm install
 ```
 
 ### Tests fallan por timeout
@@ -106,3 +129,12 @@ Aumentar el timeout en jest-e2e.json:
 ### Base de datos no se limpia
 
 Verificar que las tablas existen y que el usuario tiene permisos TRUNCATE.
+
+### Tests E2E no pueden ejecutarse
+
+**Causa**: Los tests E2E requieren:
+1. Base de datos PostgreSQL funcionando
+2. Migraciones de Prisma aplicadas
+3. Todas las dependencias instaladas (`npm install`)
+
+**Solución**: Seguir los pasos en "Requisitos Previos" arriba.
