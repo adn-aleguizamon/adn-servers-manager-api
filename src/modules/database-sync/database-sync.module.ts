@@ -8,7 +8,12 @@ import { HttpModule } from '@nestjs/axios';
 import { CryptoModule } from '../../common/crypto/crypto.module';
 
 @Module({
-  imports: [PrismaModule, EventEmitterModule.forRoot(), HttpModule, CryptoModule],
+  imports: [
+    PrismaModule,
+    EventEmitterModule.forRoot(),
+    HttpModule,
+    CryptoModule,
+  ],
   controllers: [DatabaseSyncController],
   providers: [DatabaseSyncService, DatabaseSyncScheduler],
   exports: [DatabaseSyncService],

@@ -20,7 +20,7 @@ export class DatabaseSyncController {
   @Sse('progress')
   streamProgress(): Observable<MessageEvent> {
     return fromEvent(this.eventEmitter, 'database-sync.progress').pipe(
-      map((data) => ({ data } as MessageEvent)),
+      map((data) => ({ data }) as MessageEvent),
     );
   }
 }
