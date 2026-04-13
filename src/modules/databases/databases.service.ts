@@ -191,6 +191,32 @@ export class DatabasesService {
     return database;
   }
 
+  async findWithIssues() {
+    return this.prisma.database.findMany({
+      where: {
+        deletedAt: null,
+        OR: [
+          { healthStatus: 'warning' },
+          { healthStatus: 'critical' },
+        ],
+      },
+      include: {
+        server: {
+          select: {
+            id: true,
+            name: true,
+            engine: true,
+            host: true,
+            port: true,
+          },
+        },
+      },
+      orderBy: {
+        lastHealthCheckAt: 'desc',
+      },
+    });
+  }
+
   async update(id: string, updateDto: UpdateDatabaseDto, userId?: string) {
     await this.findOne(id);
 

@@ -52,6 +52,13 @@ export class DatabasesController {
     return this.databasesService.getStatistics(serverId);
   }
 
+  @Get('with-issues')
+  @ApiOperation({ summary: 'Get databases with health issues' })
+  @ApiResponse({ status: 200, description: 'List of databases with issues' })
+  getDatabasesWithIssues() {
+    return this.databasesService.findWithIssues();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get a database by ID' })
   @ApiResponse({ status: 200, description: 'Database found' })
