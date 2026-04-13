@@ -6,6 +6,7 @@ import { PrismaModule } from '../../database/prisma.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { HttpModule } from '@nestjs/axios';
 import { CryptoModule } from '../../common/crypto/crypto.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { CryptoModule } from '../../common/crypto/crypto.module';
     EventEmitterModule.forRoot(),
     HttpModule,
     CryptoModule,
+    AuthModule,
   ],
   controllers: [DatabaseSyncController],
   providers: [DatabaseSyncService, DatabaseSyncScheduler],
