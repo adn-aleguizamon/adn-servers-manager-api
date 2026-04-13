@@ -19,8 +19,9 @@ export class DatabaseSyncService {
 
   async syncAll(
     triggeredBy: 'scheduler' | 'manual' = 'scheduler',
+    providedSyncId?: string,
   ): Promise<SyncProgress> {
-    const syncId = this.generateSyncId();
+    const syncId = providedSyncId || this.generateSyncId();
     const progress: SyncProgress = {
       syncId,
       status: 'running',
@@ -53,8 +54,10 @@ export class DatabaseSyncService {
         try {
           progress.currentServer = server.name;
           this.emitProgress(progress);
+          this.logger.debug(`Starting sync for server: ${server.name} (${progress.processedServers + 1}/${progress.totalServers})`);
           await this.syncServer(server, progress);
           progress.processedServers++;
+          this.logger.debug(`Completed sync for server: ${server.name} (${progress.processedServers}/${progress.totalServers})`);
           this.emitProgress(progress);
         } catch (error) {
           this.logger.error(`Error syncing server ${server.id}:`, error);
@@ -86,20 +89,50 @@ export class DatabaseSyncService {
   private async syncServer(server: any, progress: SyncProgress): Promise<void> {
     this.logger.log(`Syncing server: ${server.name}`);
 
+    if (!server.agentPort || !server.agentApiKey) {
+      throw new Error(`Server ${server.name} does not have agent configuration`);
+    }
+
     const agentUrl = `http://${server.ipAddress}:${server.agentPort}`;
-    const response = await firstValueFrom(
-      this.httpService.get(`${agentUrl}/api/mariadb/discover`, {
-        headers: {
-          'X-API-Key': server.agentApiKey,
-        },
-        timeout: 60000,
-      }),
-    );
+    this.logger.debug(`Connecting to agent: ${agentUrl}/api/mariadb/discover`);
+    
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get(`${agentUrl}/api/mariadb/discover`, {
+          headers: {
+            Authorization: `Bearer ${server.agentApiKey}`,
+          },
+          timeout: 60000,
+        }),
+      );
 
-    const discoveryData = response.data;
+      const discoveryData = response.data;
+      this.logger.debug(`Discovered ${discoveryData.mariadbContainers?.length || 0} containers`);
 
-    for (const container of discoveryData.mariadbContainers) {
-      await this.syncDatabaseServer(server, container, progress);
+      const totalContainers = discoveryData.mariadbContainers.length;
+      let processedContainers = 0;
+      
+      for (const container of discoveryData.mariadbContainers) {
+        await this.syncDatabaseServer(server, container, progress);
+        processedContainers++;
+        
+        // Emitir progreso cada 5 contenedores o al final
+        if (processedContainers % 5 === 0 || processedContainers === totalContainers) {
+          this.logger.debug(`Processed ${processedContainers}/${totalContainers} containers`);
+          this.emitProgress(progress);
+        }
+      }
+      
+      this.logger.debug(`Finished syncing all containers for server: ${server.name}`);
+    } catch (error) {
+      if (error.response) {
+        this.logger.error(`Agent returned error ${error.response.status}: ${JSON.stringify(error.response.data)}`);
+      } else if (error.request) {
+        this.logger.error(`No response from agent: ${error.message}`);
+      } else {
+        this.logger.error(`Error setting up request: ${error.message}`);
+      }
+      throw error;
     }
   }
 
@@ -137,7 +170,6 @@ export class DatabaseSyncService {
           },
         },
       });
-      this.logger.log(`Created DatabaseServer: ${dbServer.name}`);
     } else {
       dbServer = await this.prisma.databaseServer.update({
         where: { id: dbServer.id },
@@ -151,10 +183,10 @@ export class DatabaseSyncService {
           updatedAt: new Date(),
         },
       });
-      this.logger.log(`Updated DatabaseServer: ${dbServer.name}`);
     }
 
     await this.syncDatabases(dbServer, containerData.databases, progress);
+    this.logger.debug(`Finished syncing container: ${containerData.containerName}`);
   }
 
   private async syncDatabases(
@@ -162,6 +194,7 @@ export class DatabaseSyncService {
     discoveredDatabases: any[],
     progress: SyncProgress,
   ): Promise<void> {
+    this.logger.debug(`Starting syncDatabases for ${dbServer.name} with ${discoveredDatabases.length} databases`);
     const discoveredNames = discoveredDatabases.map((db) => db.databaseName);
 
     const existingDatabases = await this.prisma.database.findMany({
@@ -192,7 +225,6 @@ export class DatabaseSyncService {
         });
         progress.createdDatabases++;
         progress.totalDatabases++;
-        this.logger.log(`Created Database: ${dbData.databaseName}`);
       } else if (existing.deletedAt !== null) {
         await this.prisma.database.update({
           where: { id: existing.id },
@@ -205,7 +237,6 @@ export class DatabaseSyncService {
           },
         });
         progress.reactivatedDatabases++;
-        this.logger.log(`Reactivated Database: ${dbData.databaseName}`);
       } else {
         await this.prisma.database.update({
           where: { id: existing.id },
@@ -218,7 +249,6 @@ export class DatabaseSyncService {
           },
         });
         progress.updatedDatabases++;
-        this.logger.log(`Updated Database: ${dbData.databaseName}`);
       }
     }
 
@@ -237,12 +267,20 @@ export class DatabaseSyncService {
         },
       });
       progress.deactivatedDatabases++;
-      this.logger.log(`Deactivated Database: ${db.databaseName}`);
     }
+    
+    this.logger.debug(`Finished syncDatabases for ${dbServer.name}`);
   }
 
   private emitProgress(progress: SyncProgress): void {
-    this.eventEmitter.emit('database-sync.progress', progress);
+    this.logger.debug(`Emitting progress: ${progress.processedServers}/${progress.totalServers} - Status: ${progress.status}`);
+    // Crear una copia serializable para evitar problemas con referencias
+    const serializableProgress = {
+      ...progress,
+      startedAt: progress.startedAt instanceof Date ? progress.startedAt.toISOString() : progress.startedAt,
+      completedAt: progress.completedAt instanceof Date ? progress.completedAt.toISOString() : progress.completedAt,
+    };
+    this.eventEmitter.emit('database-sync.progress', serializableProgress);
   }
 
   private generateSyncId(): string {

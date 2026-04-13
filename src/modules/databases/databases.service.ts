@@ -12,6 +12,13 @@ import { QueryDatabasesDto } from './dto/query-databases.dto';
 export class DatabasesService {
   constructor(private prisma: PrismaService) {}
 
+  private serializeDatabase<T extends { sizeBytes?: bigint | null }>(db: T): Omit<T, 'sizeBytes'> & { sizeBytes: string | null } {
+    return {
+      ...db,
+      sizeBytes: db.sizeBytes !== null && db.sizeBytes !== undefined ? db.sizeBytes.toString() : null,
+    };
+  }
+
   async create(createDto: CreateDatabaseDto, userId?: string) {
     const server = await this.prisma.databaseServer.findUnique({
       where: { id: createDto.serverId },
@@ -37,7 +44,7 @@ export class DatabasesService {
       );
     }
 
-    return this.prisma.database.create({
+    const database = await this.prisma.database.create({
       data: {
         ...createDto,
         createdBy: userId,
@@ -55,6 +62,7 @@ export class DatabasesService {
         },
       },
     });
+    return this.serializeDatabase(database);
   }
 
   async findAll(query: QueryDatabasesDto) {
@@ -143,8 +151,16 @@ export class DatabasesService {
       this.prisma.database.count({ where }),
     ]);
 
+    // Transformar BigInt a string para serialización JSON
+    const serializedData = data.map(db => ({
+      ...db,
+      sizeBytes: db.sizeBytes !== null && db.sizeBytes !== undefined 
+        ? db.sizeBytes.toString() 
+        : null,
+    }));
+
     return {
-      data,
+      data: serializedData,
       meta: {
         total,
         page,
@@ -188,11 +204,11 @@ export class DatabasesService {
       throw new NotFoundException(`Database with ID ${id} not found`);
     }
 
-    return database;
+    return this.serializeDatabase(database);
   }
 
   async findWithIssues() {
-    return this.prisma.database.findMany({
+    const databases = await this.prisma.database.findMany({
       where: {
         deletedAt: null,
         OR: [
@@ -215,12 +231,13 @@ export class DatabasesService {
         lastHealthCheckAt: 'desc',
       },
     });
+    return databases.map(db => this.serializeDatabase(db));
   }
 
   async update(id: string, updateDto: UpdateDatabaseDto, userId?: string) {
     await this.findOne(id);
 
-    return this.prisma.database.update({
+    const database = await this.prisma.database.update({
       where: { id },
       data: {
         ...updateDto,
@@ -236,6 +253,7 @@ export class DatabasesService {
         },
       },
     });
+    return this.serializeDatabase(database);
   }
 
   async remove(id: string) {
