@@ -142,15 +142,26 @@ export class AuthController {
       res.clearCookie('oauth_code_verifier');
       res.clearCookie('oauth_state');
 
-      // Redirect to frontend callback with tokens as query params
-      // The frontend will set its own cookies on its domain
-      const callbackUrl = new URL(`${this.frontendUrl}/callback`);
-      callbackUrl.searchParams.set('access_token', tokens.access_token);
-      callbackUrl.searchParams.set('refresh_token', tokens.refresh_token);
-      callbackUrl.searchParams.set('expires_in', tokens.expires_in.toString());
+      // Set access and refresh tokens as cookies on the API domain
+      res.cookie('access_token', tokens.access_token, {
+        httpOnly: true,
+        secure: this.isProduction,
+        sameSite: this.isProduction ? 'none' : 'lax',
+        path: '/',
+        maxAge: tokens.expires_in * 1000,
+      });
 
+      res.cookie('refresh_token', tokens.refresh_token, {
+        httpOnly: true,
+        secure: this.isProduction,
+        sameSite: this.isProduction ? 'none' : 'lax',
+        path: '/',
+        maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
+      });
+
+      // Redirect to frontend callback without tokens in URL
       this.logger.log('OAuth callback successful, redirecting to frontend');
-      return res.redirect(callbackUrl.toString());
+      return res.redirect(`${this.frontendUrl}/callback`);
     } catch (err) {
       const error = err instanceof Error ? err : new Error('Unknown error');
       this.logger.error(`OAuth callback failed: ${error.message}`);
