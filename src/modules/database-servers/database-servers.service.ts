@@ -7,11 +7,14 @@ import { PrismaService } from '../../database/prisma.service';
 import { CreateDatabaseServerDto } from './dto/create-database-server.dto';
 import { UpdateDatabaseServerDto } from './dto/update-database-server.dto';
 import { QueryDatabaseServersDto } from './dto/query-database-servers.dto';
+import { GetConfigDto } from './dto/get-config.dto';
+import { RegisterServerDto } from './dto/register-server.dto';
 import { EncryptionService } from '../../common/crypto/encryption.service';
 import { MariaDBTester } from './connection-testers/mariadb-tester';
 import { MySQLTester } from './connection-testers/mysql-tester';
 import { PostgreSQLTester } from './connection-testers/postgresql-tester';
 import { ConnectionTestResult } from './connection-testers/mariadb-tester';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 @Injectable()
@@ -23,6 +26,7 @@ export class DatabaseServersService {
   constructor(
     private prisma: PrismaService,
     private encryptionService: EncryptionService,
+    private configService: ConfigService,
   ) {}
 
   async create(createDto: CreateDatabaseServerDto, userId?: string) {
@@ -261,7 +265,240 @@ export class DatabaseServersService {
     return this.encryptionService.decrypt(server.password);
   }
 
+  /**
+   * Register or update database server from container
+   * Auto-discovers databases and returns credentials
+   */
+  async registerServer(registerDto: RegisterServerDto) {
+    const { host, port, rootPassword, containerName, mariadbVersion } =
+      registerDto;
+
+    // Check if server already exists
+    let server = await this.prisma.databaseServer.findFirst({
+      where: {
+        host,
+        port,
+        deletedAt: null,
+      },
+    });
+
+    const encryptedPassword = this.encryptionService.encrypt(rootPassword);
+    let isNew = false;
+
+    if (!server) {
+      // Create new server
+      const name =
+        containerName || `mariadb-${port}-${host.replace(/\./g, '-')}`;
+      server = await this.prisma.databaseServer.create({
+        data: {
+          name,
+          description: `MariaDB Server - ${name}`,
+          engine: 'mariadb',
+          host,
+          port,
+          username: 'root',
+          password: encryptedPassword,
+          sslEnabled: false,
+          monitoringEnabled: true,
+          backupEnabled: true,
+          monitoringMethod: 'passive',
+          apiKey: this.generateApiKey(),
+          status: 'active',
+          metadata: {
+            mariadbVersion: mariadbVersion || 'unknown',
+            autoRegistered: true,
+          },
+        },
+      });
+      isNew = true;
+    } else {
+      // Update existing server
+      server = await this.prisma.databaseServer.update({
+        where: { id: server.id },
+        data: {
+          password: encryptedPassword,
+          status: 'active',
+          metadata: {
+            ...(typeof server.metadata === 'object' ? server.metadata : {}),
+            mariadbVersion: mariadbVersion || 'unknown',
+            lastAutoUpdate: new Date().toISOString(),
+          },
+          updatedAt: new Date(),
+        },
+      });
+    }
+
+    // Discover databases directly
+    let databases = [];
+    try {
+      const mysql = require('mysql2/promise');
+      const connection = await mysql.createConnection({
+        host,
+        port,
+        user: 'root',
+        password: rootPassword,
+        connectTimeout: 10000,
+      });
+
+      // Get list of databases (excluding system databases)
+      const [rows] = await connection.query(
+        "SHOW DATABASES WHERE `Database` NOT IN ('mysql', 'information_schema', 'performance_schema', 'sys')",
+      );
+      const discoveredDatabases = (rows as any[]).map((row) => row.Database);
+
+      await connection.end();
+
+      // Sync discovered databases
+      for (const dbName of discoveredDatabases) {
+        let db = await this.prisma.database.findFirst({
+          where: {
+            serverId: server.id,
+            databaseName: dbName,
+          },
+        });
+
+        if (!db) {
+          // Create new database
+          db = await this.prisma.database.create({
+            data: {
+              serverId: server.id,
+              databaseName: dbName,
+              monitoringEnabled: true,
+              backupEnabled: true,
+              status: 'active',
+              healthStatus: 'unknown',
+            },
+          });
+        } else if (db.deletedAt) {
+          // Reactivate deleted database
+          db = await this.prisma.database.update({
+            where: { id: db.id },
+            data: {
+              deletedAt: null,
+              status: 'active',
+              updatedAt: new Date(),
+            },
+          });
+        }
+
+        databases.push({
+          name: db.databaseName,
+          id: db.id,
+          envVar: `DBID_${db.databaseName}`,
+        });
+      }
+
+      // Deactivate databases that no longer exist
+      const existingDbs = await this.prisma.database.findMany({
+        where: {
+          serverId: server.id,
+          deletedAt: null,
+        },
+      });
+
+      for (const db of existingDbs) {
+        if (!discoveredDatabases.includes(db.databaseName)) {
+          await this.prisma.database.update({
+            where: { id: db.id },
+            data: {
+              deletedAt: new Date(),
+              status: 'inactive',
+            },
+          });
+        }
+      }
+    } catch (error) {
+      // If discovery fails, just return existing databases
+      const existingDbs = await this.prisma.database.findMany({
+        where: {
+          serverId: server.id,
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+          databaseName: true,
+        },
+      });
+
+      databases = existingDbs.map((db) => ({
+        name: db.databaseName,
+        id: db.id,
+        envVar: `DBID_${db.databaseName}`,
+      }));
+    }
+
+    const apiUrl =
+      this.configService.get<string>('app.apiUrl') ||
+      'https://qa.sm-api.apps-adn.com/api';
+
+    return {
+      serverId: server.id,
+      apiKey: server.apiKey,
+      apiUrl,
+      isNew,
+      databases,
+    };
+  }
+
+  /**
+   * Get configuration for container auto-setup
+   * Returns server ID, API key, and database IDs for a container to auto-configure itself
+   */
+  async getConfigForContainer(getConfigDto: GetConfigDto) {
+    const { host, port, databaseName } = getConfigDto;
+
+    // Find server by host and port
+    const server = await this.prisma.databaseServer.findFirst({
+      where: {
+        host,
+        port,
+        deletedAt: null,
+      },
+      include: {
+        databases: {
+          where: {
+            status: 'active',
+            ...(databaseName && { databaseName }),
+          },
+          select: {
+            id: true,
+            databaseName: true,
+          },
+        },
+      },
+    });
+
+    if (!server) {
+      throw new NotFoundException(
+        `Database server not found with host ${host} and port ${port}`,
+      );
+    }
+
+    if (!server.apiKey) {
+      throw new BadRequestException(
+        'This server does not have an API key configured. Please ensure the server is configured with passive monitoring method.',
+      );
+    }
+
+    // Get API URL from config
+    const apiUrl = this.configService.get<string>('app.apiUrl') || 'https://qa.sm-api.apps-adn.com/api';
+
+    // Format databases with environment variable names
+    const databases = server.databases.map((db) => ({
+      name: db.databaseName,
+      id: db.id,
+      envVar: `DBID_${db.databaseName}`,
+    }));
+
+    return {
+      serverId: server.id,
+      apiKey: server.apiKey,
+      apiUrl,
+      databases,
+    };
+  }
+
   private generateApiKey(): string {
-    return crypto.randomBytes(32).toString('hex');
+    return `sk_live_${crypto.randomBytes(32).toString('hex')}`;
   }
 }

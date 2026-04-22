@@ -5,6 +5,7 @@ import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { SyncProgress } from './dto/sync-progress.dto';
 import { EncryptionService } from '../../common/crypto/encryption.service';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class DatabaseSyncService {
@@ -163,6 +164,7 @@ export class DatabaseSyncService {
           monitoringEnabled: true,
           backupEnabled: true,
           monitoringMethod: 'passive',
+          apiKey: this.generateApiKey(),
           status: containerData.status === 'running' ? 'active' : 'inactive',
           metadata: {
             mariadbVersion: containerData.mariadbVersion,
@@ -170,6 +172,7 @@ export class DatabaseSyncService {
           },
         },
       });
+      this.logger.log(`Created database server ${dbServer.name} with API Key`);
     } else {
       dbServer = await this.prisma.databaseServer.update({
         where: { id: dbServer.id },
@@ -285,5 +288,9 @@ export class DatabaseSyncService {
 
   private generateSyncId(): string {
     return `sync_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  private generateApiKey(): string {
+    return `sk_live_${crypto.randomBytes(32).toString('hex')}`;
   }
 }

@@ -16,12 +16,16 @@ import {
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
+  ApiSecurity,
 } from '@nestjs/swagger';
 import { DatabaseServersService } from './database-servers.service';
 import { CreateDatabaseServerDto } from './dto/create-database-server.dto';
 import { UpdateDatabaseServerDto } from './dto/update-database-server.dto';
 import { QueryDatabaseServersDto } from './dto/query-database-servers.dto';
+import { GetConfigDto } from './dto/get-config.dto';
+import { RegisterServerDto } from './dto/register-server.dto';
 import { SsoAuthGuard } from '../../common/guards/sso-auth.guard';
+import { ApiKeyGuard } from '../../common/guards/api-key.guard';
 
 @ApiTags('Database Servers')
 @ApiBearerAuth()
@@ -80,5 +84,74 @@ export class DatabaseServersController {
   @ApiResponse({ status: 200, description: 'Connection test result' })
   testConnection(@Param('id') id: string) {
     return this.databaseServersService.testConnection(id);
+  }
+
+  @Post('get-config')
+  @ApiOperation({
+    summary: 'Get monitoring configuration for container auto-setup',
+    description:
+      'Returns server ID, API key, and database IDs for a container to auto-configure itself. Uses host and port to identify the server. No authentication required as host/port serve as identification.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Configuration retrieved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        serverId: { type: 'string', example: '550e8400-e29b-41d4-a716-446655440000' },
+        apiKey: { type: 'string', example: 'sk_live_abc123...' },
+        apiUrl: { type: 'string', example: 'https://qa.sm-api.apps-adn.com/api' },
+        databases: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', example: 'sistemasadn' },
+              id: { type: 'string', example: '660e8400-e29b-41d4-a716-446655440001' },
+              envVar: { type: 'string', example: 'DBID_sistemasadn' },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 404, description: 'Server not found' })
+  getConfig(@Body() getConfigDto: GetConfigDto) {
+    return this.databaseServersService.getConfigForContainer(getConfigDto);
+  }
+
+  @Post('register')
+  @ApiOperation({
+    summary: 'Auto-register or update database server from container',
+    description:
+      'Called by container entrypoint to auto-register itself. Creates server if not exists, discovers databases, and returns credentials. No authentication required.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Server registered/updated successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        serverId: { type: 'string', example: '550e8400-e29b-41d4-a716-446655440000' },
+        apiKey: { type: 'string', example: 'sk_live_abc123...' },
+        apiUrl: { type: 'string', example: 'https://qa.sm-api.apps-adn.com/api' },
+        isNew: { type: 'boolean', example: true },
+        databases: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', example: 'sistemasadn' },
+              id: { type: 'string', example: '660e8400-e29b-41d4-a716-446655440001' },
+              envVar: { type: 'string', example: 'DBID_sistemasadn' },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  register(@Body() registerDto: RegisterServerDto) {
+    return this.databaseServersService.registerServer(registerDto);
   }
 }
