@@ -114,6 +114,13 @@ export class DatabaseSyncService {
       const discoveryData = response.data;
       this.logger.debug(`Discovered ${discoveryData.mariadbContainers?.length || 0} containers`);
 
+      // Calcular total de bases de datos descubiertas ANTES de procesar
+      const totalDatabases = discoveryData.mariadbContainers.reduce((sum, container) => {
+        return sum + (container.databases?.length || 0);
+      }, 0);
+      progress.totalDatabases = totalDatabases;
+      this.logger.debug(`Total databases discovered: ${totalDatabases}`);
+
       const totalContainers = discoveryData.mariadbContainers.length;
       let processedContainers = 0;
       
@@ -214,6 +221,11 @@ export class DatabaseSyncService {
         serverId: dbServer.id,
       },
     });
+    
+    // Identificar bases de datos a desactivar (ya se contaron en el total)
+    const databasesToDeactivate = existingDatabases.filter(
+      (db) => !discoveredNames.includes(db.databaseName) && db.deletedAt === null,
+    );
 
     for (const dbData of discoveredDatabases) {
       const existing = existingDatabases.find(
@@ -236,7 +248,6 @@ export class DatabaseSyncService {
           },
         });
         progress.createdDatabases++;
-        progress.totalDatabases++;
         this.emitProgress(progress);
       } else if (existing.deletedAt !== null) {
         await this.prisma.database.update({
@@ -266,11 +277,6 @@ export class DatabaseSyncService {
         this.emitProgress(progress);
       }
     }
-
-    const databasesToDeactivate = existingDatabases.filter(
-      (db) =>
-        !discoveredNames.includes(db.databaseName) && db.deletedAt === null,
-    );
 
     for (const db of databasesToDeactivate) {
       await this.prisma.database.update({
