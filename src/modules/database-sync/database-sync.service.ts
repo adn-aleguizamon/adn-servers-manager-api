@@ -21,6 +21,7 @@ export class DatabaseSyncService {
   async syncAll(
     triggeredBy: 'scheduler' | 'manual' = 'scheduler',
     providedSyncId?: string,
+    serverId?: string,
   ): Promise<SyncProgress> {
     const syncId = providedSyncId || this.generateSyncId();
     const progress: SyncProgress = {
@@ -37,16 +38,20 @@ export class DatabaseSyncService {
       startedAt: new Date(),
     };
 
-    this.logger.log(`Starting database sync (${triggeredBy}): ${syncId}`);
+    this.logger.log(`Starting database sync (${triggeredBy}): ${syncId}${serverId ? ` for server ${serverId}` : ''}`);
     this.emitProgress(progress);
 
     try {
-      const adnServers = await this.prisma.server.findMany({
-        where: {
-          status: 'active',
-          enabled: true,
-        },
-      });
+      const where: any = {
+        status: 'active',
+        enabled: true,
+      };
+      
+      if (serverId) {
+        where.id = serverId;
+      }
+
+      const adnServers = await this.prisma.server.findMany({ where });
 
       progress.totalServers = adnServers.length;
       this.emitProgress(progress);
@@ -54,7 +59,6 @@ export class DatabaseSyncService {
       for (const server of adnServers) {
         try {
           progress.currentServer = server.name;
-          this.emitProgress(progress);
           this.logger.debug(`Starting sync for server: ${server.name} (${progress.processedServers + 1}/${progress.totalServers})`);
           await this.syncServer(server, progress);
           progress.processedServers++;
@@ -117,9 +121,14 @@ export class DatabaseSyncService {
         await this.syncDatabaseServer(server, container, progress);
         processedContainers++;
         
+        // Calcular progreso parcial dentro del servidor actual
+        const serverProgress = processedContainers / totalContainers;
+        const currentServerIndex = progress.processedServers;
+        const totalProgress = (currentServerIndex + serverProgress) / progress.totalServers;
+        
         // Emitir progreso cada 5 contenedores o al final
         if (processedContainers % 5 === 0 || processedContainers === totalContainers) {
-          this.logger.debug(`Processed ${processedContainers}/${totalContainers} containers`);
+          this.logger.debug(`Processed ${processedContainers}/${totalContainers} containers - Server progress: ${Math.round(totalProgress * 100)}%`);
           this.emitProgress(progress);
         }
       }
@@ -228,6 +237,7 @@ export class DatabaseSyncService {
         });
         progress.createdDatabases++;
         progress.totalDatabases++;
+        this.emitProgress(progress);
       } else if (existing.deletedAt !== null) {
         await this.prisma.database.update({
           where: { id: existing.id },
@@ -240,6 +250,7 @@ export class DatabaseSyncService {
           },
         });
         progress.reactivatedDatabases++;
+        this.emitProgress(progress);
       } else {
         await this.prisma.database.update({
           where: { id: existing.id },
@@ -252,6 +263,7 @@ export class DatabaseSyncService {
           },
         });
         progress.updatedDatabases++;
+        this.emitProgress(progress);
       }
     }
 
@@ -270,6 +282,7 @@ export class DatabaseSyncService {
         },
       });
       progress.deactivatedDatabases++;
+      this.emitProgress(progress);
     }
     
     this.logger.debug(`Finished syncDatabases for ${dbServer.name}`);

@@ -15,8 +15,11 @@ export class DatabaseSyncController {
 
   @Post('sync')
   @UseGuards(SsoAuthGuard)
-  async syncManual(@Query('syncId') syncId?: string) {
-    return await this.databaseSyncService.syncAll('manual', syncId);
+  async syncManual(
+    @Query('syncId') syncId?: string,
+    @Query('serverId') serverId?: string,
+  ) {
+    return await this.databaseSyncService.syncAll('manual', syncId, serverId);
   }
 
   @Sse('progress')
