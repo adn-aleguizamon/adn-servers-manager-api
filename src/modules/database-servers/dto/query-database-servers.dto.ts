@@ -10,12 +10,12 @@ export class QueryDatabaseServersDto {
   @Min(1)
   page?: number = 1;
 
-  @ApiPropertyOptional({ example: 20 })
+  @ApiPropertyOptional({ example: 50 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  limit?: number = 20;
+  limit?: number = 50;
 
   @ApiPropertyOptional({ example: 'mariadb' })
   @IsOptional()
@@ -47,4 +47,26 @@ export class QueryDatabaseServersDto {
   @IsOptional()
   @IsString()
   containerId?: string;
+
+  @ApiPropertyOptional({ example: 3306 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  port?: number;
+
+  @ApiPropertyOptional({ example: 'true' })
+  @IsOptional()
+  @IsString()
+  backupEnabled?: string;
+
+  @ApiPropertyOptional({ example: 'name' })
+  @IsOptional()
+  @IsString()
+  sortBy?: string;
+
+  @ApiPropertyOptional({ example: 'asc', enum: ['asc', 'desc'] })
+  @IsOptional()
+  @IsEnum(['asc', 'desc'])
+  sortOrder?: 'asc' | 'desc';
 }

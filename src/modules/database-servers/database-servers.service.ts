@@ -51,12 +51,16 @@ export class DatabaseServersService {
   async findAll(query: QueryDatabaseServersDto) {
     const {
       page = 1,
-      limit = 20,
+      limit = 50,
       search,
       engine,
       status,
       monitoringEnabled,
+      backupEnabled,
       containerId,
+      port,
+      sortBy = 'createdAt',
+      sortOrder = 'desc',
     } = query;
     const skip = (page - 1) * limit;
 
@@ -84,8 +88,25 @@ export class DatabaseServersService {
       where.monitoringEnabled = monitoringEnabled === 'true';
     }
 
+    if (backupEnabled !== undefined) {
+      where.backupEnabled = backupEnabled === 'true';
+    }
+
     if (containerId) {
       where.containerId = containerId;
+    }
+
+    if (port) {
+      where.port = port;
+    }
+
+    // Construir orderBy dinámico
+    const orderBy: any = {};
+    const validSortFields = ['name', 'port', 'status', 'createdAt', 'updatedAt'];
+    if (validSortFields.includes(sortBy)) {
+      orderBy[sortBy] = sortOrder;
+    } else {
+      orderBy.createdAt = 'desc';
     }
 
     const [data, total] = await Promise.all([
@@ -93,11 +114,17 @@ export class DatabaseServersService {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy,
         include: {
           databases: {
             where: { deletedAt: null },
             select: { id: true, databaseName: true, status: true },
+          },
+          server: {
+            select: {
+              id: true,
+              name: true,
+            },
           },
         },
       }),

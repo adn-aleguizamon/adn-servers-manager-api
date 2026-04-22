@@ -236,8 +236,9 @@ model Server {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   // Relaciones
-  containers MariaDBContainer[]
-  jobs       ContainerCreationJob[]
+  containers      MariaDBContainer[]
+  jobs            ContainerCreationJob[]
+  databaseServers DatabaseServer[]
 
   @@index([type, status, enabled])
   @@index([ipAddress])
@@ -398,6 +399,7 @@ model DatabaseServer {
 
   databases Database[]
   alerts    Alert[]
+  server    Server? @relation(fields: [containerId], references: [id], onDelete: SetNull)
 
   @@index([containerId])
   @@index([status])
