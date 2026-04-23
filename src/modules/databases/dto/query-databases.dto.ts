@@ -34,6 +34,16 @@ export class QueryDatabasesDto {
   @IsString()
   serverId?: string;
 
+  @ApiPropertyOptional({ example: 'server name' })
+  @IsOptional()
+  @IsString()
+  serverName?: string;
+
+  @ApiPropertyOptional({ example: 'physical-server-uuid' })
+  @IsOptional()
+  @IsString()
+  physicalServerId?: string;
+
   @ApiPropertyOptional({ example: 'active', enum: ['active', 'inactive'] })
   @IsOptional()
   @IsEnum(['active', 'inactive'])
@@ -83,4 +93,17 @@ export class QueryDatabasesDto {
   @Transform(({ value }) => value === 'true')
   @IsBoolean()
   onlyCritical?: boolean;
+
+  @ApiPropertyOptional({ 
+    example: 'databaseName', 
+    enum: ['databaseName', 'priority', 'healthStatus', 'lastBackupAt', 'sizeBytes', 'createdAt']
+  })
+  @IsOptional()
+  @IsString()
+  sortBy?: string;
+
+  @ApiPropertyOptional({ example: 'asc', enum: ['asc', 'desc'] })
+  @IsOptional()
+  @IsEnum(['asc', 'desc'])
+  sortOrder?: 'asc' | 'desc';
 }

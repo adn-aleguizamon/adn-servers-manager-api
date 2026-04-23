@@ -71,6 +71,8 @@ export class DatabasesService {
       limit = 20,
       search,
       serverId,
+      serverName,
+      physicalServerId,
       status,
       healthStatus,
       priority,
@@ -79,6 +81,8 @@ export class DatabasesService {
       backupEnabled,
       includeDeleted = false,
       onlyCritical = false,
+      sortBy = 'databaseName',
+      sortOrder = 'asc',
     } = query;
 
     const skip = (page - 1) * limit;
@@ -99,6 +103,19 @@ export class DatabasesService {
 
     if (serverId) {
       where.serverId = serverId;
+    }
+
+    if (serverName) {
+      where.server = {
+        name: { contains: serverName, mode: 'insensitive' },
+      };
+    }
+
+    if (physicalServerId) {
+      where.server = {
+        ...where.server,
+        containerId: physicalServerId,
+      };
     }
 
     if (status) {
@@ -129,12 +146,29 @@ export class DatabasesService {
       where.OR = [{ healthStatus: 'critical' }, { priority: 'critical' }];
     }
 
+    const orderBy: any = {};
+    if (sortBy === 'databaseName') {
+      orderBy.databaseName = sortOrder;
+    } else if (sortBy === 'priority') {
+      orderBy.priority = sortOrder;
+    } else if (sortBy === 'healthStatus') {
+      orderBy.healthStatus = sortOrder;
+    } else if (sortBy === 'lastBackupAt') {
+      orderBy.lastBackupAt = sortOrder;
+    } else if (sortBy === 'sizeBytes') {
+      orderBy.sizeBytes = sortOrder;
+    } else if (sortBy === 'createdAt') {
+      orderBy.createdAt = sortOrder;
+    } else {
+      orderBy.databaseName = 'asc';
+    }
+
     const [data, total] = await Promise.all([
       this.prisma.database.findMany({
         where,
         skip,
         take: limit,
-        orderBy: [{ priority: 'desc' }, { databaseName: 'asc' }],
+        orderBy,
         include: {
           server: {
             select: {
@@ -144,6 +178,14 @@ export class DatabasesService {
               host: true,
               port: true,
               status: true,
+              containerId: true,
+              server: {
+                select: {
+                  id: true,
+                  name: true,
+                  ipAddress: true,
+                },
+              },
             },
           },
         },
