@@ -8,7 +8,7 @@ export class DatabaseSyncScheduler {
 
   constructor(private databaseSyncService: DatabaseSyncService) {}
 
-  @Cron('0 7 * * *', {
+  @Cron('0 23 * * *', {
     name: 'database-sync',
     timeZone: 'America/Caracas',
   })

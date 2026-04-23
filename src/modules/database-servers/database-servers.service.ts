@@ -162,9 +162,16 @@ export class DatabaseServersService {
       throw new NotFoundException(`Database server with ID ${id} not found`);
     }
 
+    // Convertir BigInt a Number para evitar error de serialización JSON
+    const databases = server.databases.map((db) => ({
+      ...db,
+      sizeBytes: db.sizeBytes ? Number(db.sizeBytes) : null,
+    }));
+
     return {
       ...server,
       password: undefined,
+      databases,
     };
   }
 

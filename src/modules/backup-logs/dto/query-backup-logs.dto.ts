@@ -34,6 +34,16 @@ export class QueryBackupLogsDto {
   @IsString()
   serverId?: string;
 
+  @ApiPropertyOptional({ example: 'physical-server-uuid' })
+  @IsOptional()
+  @IsString()
+  physicalServerId?: string;
+
+  @ApiPropertyOptional({ example: 'mariadb-3314' })
+  @IsOptional()
+  @IsString()
+  serverName?: string;
+
   @ApiPropertyOptional({
     example: 'success',
     enum: ['success', 'failed', 'partial'],
@@ -64,4 +74,14 @@ export class QueryBackupLogsDto {
   @IsOptional()
   @IsDateString()
   dateTo?: string;
+
+  @ApiPropertyOptional({ example: 'startedAt', enum: ['startedAt', 'duration', 'backupSize', 'status'] })
+  @IsOptional()
+  @IsString()
+  sortBy?: string;
+
+  @ApiPropertyOptional({ example: 'desc', enum: ['asc', 'desc'] })
+  @IsOptional()
+  @IsEnum(['asc', 'desc'])
+  sortOrder?: 'asc' | 'desc';
 }

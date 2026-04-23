@@ -46,7 +46,11 @@ export class BackupLogsService {
       });
     }
 
-    return backupLog;
+    // Convertir BigInt a Number para evitar error de serialización JSON
+    return {
+      ...backupLog,
+      backupSize: backupLog.backupSize ? Number(backupLog.backupSize) : null,
+    };
   }
 
   async findAll(query: QueryBackupLogsDto) {
@@ -55,11 +59,15 @@ export class BackupLogsService {
       limit = 20,
       databaseId,
       serverId,
+      physicalServerId,
+      serverName,
       status,
       backupType,
       source,
       dateFrom,
       dateTo,
+      sortBy = 'startedAt',
+      sortOrder = 'desc',
     } = query;
 
     const skip = (page - 1) * limit;
@@ -72,6 +80,25 @@ export class BackupLogsService {
 
     if (serverId) {
       where.serverId = serverId;
+    }
+
+    if (serverName) {
+      where.database = {
+        ...where.database,
+        server: {
+          name: { contains: serverName, mode: 'insensitive' },
+        },
+      };
+    }
+
+    if (physicalServerId) {
+      where.database = {
+        ...where.database,
+        server: {
+          ...where.database?.server,
+          containerId: physicalServerId,
+        },
+      };
     }
 
     if (status) {
@@ -96,12 +123,26 @@ export class BackupLogsService {
       }
     }
 
+    // Configurar ordenamiento
+    const orderBy: any = {};
+    if (sortBy === 'startedAt') {
+      orderBy.startedAt = sortOrder;
+    } else if (sortBy === 'duration') {
+      orderBy.duration = sortOrder;
+    } else if (sortBy === 'backupSize') {
+      orderBy.backupSize = sortOrder;
+    } else if (sortBy === 'status') {
+      orderBy.status = sortOrder;
+    } else {
+      orderBy.startedAt = 'desc';
+    }
+
     const [data, total] = await Promise.all([
       this.prisma.backupLog.findMany({
         where,
         skip,
         take: limit,
-        orderBy: { startedAt: 'desc' },
+        orderBy,
         include: {
           database: {
             select: {
@@ -112,6 +153,14 @@ export class BackupLogsService {
                   id: true,
                   name: true,
                   engine: true,
+                  containerId: true,
+                  server: {
+                    select: {
+                      id: true,
+                      name: true,
+                      ipAddress: true,
+                    },
+                  },
                 },
               },
             },
@@ -123,7 +172,7 @@ export class BackupLogsService {
 
     const sanitizedData = data.map((log) => ({
       ...log,
-      backupSize: log.backupSize ? log.backupSize.toString() : null,
+      backupSize: log.backupSize ? Number(log.backupSize) : null,
     }));
 
     return {
@@ -155,7 +204,7 @@ export class BackupLogsService {
 
     return {
       ...backupLog,
-      backupSize: backupLog.backupSize ? backupLog.backupSize.toString() : null,
+      backupSize: backupLog.backupSize ? Number(backupLog.backupSize) : null,
     };
   }
 
@@ -199,15 +248,20 @@ export class BackupLogsService {
       }),
     ]);
 
+    const totalSizeNum = totalSize._sum.backupSize ? Number(totalSize._sum.backupSize) : 0;
+    const avgSize = total > 0 ? totalSizeNum / total : 0;
+
     return {
       total,
-      byStatus: { successful, failed, partial },
+      successful,
+      failed,
+      partial,
       last24h,
       avgDuration: avgDuration._avg.duration || 0,
-      totalSize: totalSize._sum.backupSize
-        ? totalSize._sum.backupSize.toString()
-        : '0',
+      totalSize: totalSizeNum,
+      averageSize: avgSize,
       successRate: total > 0 ? ((successful / total) * 100).toFixed(2) : 0,
+      byStatus: { successful, failed, partial },
     };
   }
 }
