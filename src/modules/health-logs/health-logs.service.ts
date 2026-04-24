@@ -37,10 +37,15 @@ export class HealthLogsService {
       limit = 20,
       databaseId,
       serverId,
+      serverName,
       status,
       source,
       dateFrom,
       dateTo,
+      physicalServerId,
+      search,
+      orderBy = 'checkedAt',
+      orderDirection = 'desc',
     } = query;
 
     const skip = (page - 1) * limit;
@@ -53,6 +58,16 @@ export class HealthLogsService {
 
     if (serverId) {
       where.serverId = serverId;
+    }
+
+    if (serverName) {
+      where.database = {
+        ...where.database,
+        server: {
+          ...where.database?.server,
+          name: { contains: serverName, mode: 'insensitive' },
+        },
+      };
     }
 
     if (status) {
@@ -73,12 +88,39 @@ export class HealthLogsService {
       }
     }
 
+    if (physicalServerId) {
+      where.database = {
+        ...where.database,
+        server: {
+          ...where.database?.server,
+          containerId: physicalServerId,
+        },
+      };
+    }
+
+    if (search) {
+      where.database = {
+        ...where.database,
+        databaseName: {
+          contains: search,
+          mode: 'insensitive',
+        },
+      };
+    }
+
+    const orderByClause: any = {};
+    if (orderBy === 'databaseName') {
+      orderByClause.database = { databaseName: orderDirection };
+    } else {
+      orderByClause[orderBy] = orderDirection;
+    }
+
     const [data, total] = await Promise.all([
       this.prisma.healthLog.findMany({
         where,
         skip,
         take: limit,
-        orderBy: { checkedAt: 'desc' },
+        orderBy: orderByClause,
         include: {
           database: {
             select: {
@@ -89,6 +131,14 @@ export class HealthLogsService {
                   id: true,
                   name: true,
                   engine: true,
+                  containerId: true,
+                  server: {
+                    select: {
+                      id: true,
+                      name: true,
+                      ipAddress: true,
+                    },
+                  },
                 },
               },
             },

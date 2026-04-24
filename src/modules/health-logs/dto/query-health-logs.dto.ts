@@ -27,6 +27,11 @@ export class QueryHealthLogsDto {
   @IsString()
   serverId?: string;
 
+  @ApiPropertyOptional({ example: 'server name' })
+  @IsOptional()
+  @IsString()
+  serverName?: string;
+
   @ApiPropertyOptional({ example: 'healthy', enum: ['healthy', 'warning', 'critical', 'failed'] })
   @IsOptional()
   @IsEnum(['healthy', 'warning', 'critical', 'failed'])
@@ -46,4 +51,24 @@ export class QueryHealthLogsDto {
   @IsOptional()
   @IsDateString()
   dateTo?: string;
+
+  @ApiPropertyOptional({ example: 'physical-server-uuid' })
+  @IsOptional()
+  @IsString()
+  physicalServerId?: string;
+
+  @ApiPropertyOptional({ example: 'database name' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({ example: 'checkedAt', enum: ['checkedAt', 'status', 'databaseName'] })
+  @IsOptional()
+  @IsString()
+  orderBy?: string;
+
+  @ApiPropertyOptional({ example: 'desc', enum: ['asc', 'desc'] })
+  @IsOptional()
+  @IsEnum(['asc', 'desc'])
+  orderDirection?: 'asc' | 'desc';
 }
